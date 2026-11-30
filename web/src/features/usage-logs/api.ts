@@ -214,3 +214,66 @@ export async function getTaskArtifacts(taskId: string) {
   )
   return parseTaskArtifactsResponse(response.data)
 }
+
+// ============================================================================
+// Log Import APIs (admin)
+// ============================================================================
+
+export type LogImportRowError = {
+  row: number
+  external_id?: string
+  message: string
+  message_key: string
+  message_params?: Record<string, unknown>
+}
+
+export type LogImportPreviewResult = {
+  total: number
+  valid: number
+  invalid: number
+  duplicate: number
+  errors: LogImportRowError[]
+}
+
+export type LogImportResult = {
+  imported: number
+  skipped_duplicate: number
+  failed: number
+  errors: LogImportRowError[]
+}
+
+export async function downloadLogImportTemplate(): Promise<void> {
+  const response = await fetch('/api/log/import/template', {
+    credentials: 'include',
+    headers: await getFreshAuthHeaders(),
+  })
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null)
+    throw createServerError(body ?? { status: response.status })
+  }
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = 'xtfac-log-import-template-v1.csv'
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+async function postLogImportFile<T>(
+  path: string,
+  file: File
+): Promise<{ success: boolean; message?: string; data?: T }> {
+  const body = new FormData()
+  body.append('file', file)
+  const response = await api.post(path, body, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  return response.data
+}
+
+export const previewLogImport = (file: File) =>
+  postLogImportFile<LogImportPreviewResult>('/api/log/import/preview', file)
+
+export const importLogs = (file: File) =>
+  postLogImportFile<LogImportResult>('/api/log/import', file)

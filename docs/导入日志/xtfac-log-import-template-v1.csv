@@ -1,0 +1,1 @@
+external_id,created_at,log_type,user_id,username,model_name,prompt_tokens,completion_tokens,cache_read_tokens,cache_write_tokens,duration_ms,is_stream,cost_amount,cost_currency,quota,channel_id,channel_name,token_name,group,request_id,upstream_request_id,ip,error_code,error_message,metadata_json

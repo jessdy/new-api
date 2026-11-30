@@ -1,0 +1,2 @@
+external_id,created_at,log_type,user_id,username,model_name,prompt_tokens,completion_tokens,cache_read_tokens,cache_write_tokens,duration_ms,is_stream,cost_amount,cost_currency,quota,channel_id,channel_name,token_name,group,request_id,upstream_request_id,ip,error_code,error_message,metadata_json
+req_20261120_0001,2026-11-20T14:30:00+08:00,consume,12,alice,gpt-5.4,1200,350,800,0,2450,true,0.021,CNY,1500,5,主渠道,default-key,default,req_abc123,,,,,"{""source"":""platform-x"",""source_user"":""u_88""}"
