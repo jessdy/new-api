@@ -34,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { CalendarMonthRange } from '@/features/dashboard/components/calendar-month-range'
 import {
   TIME_GRANULARITY_OPTIONS,
   TIME_RANGE_PRESETS,
@@ -46,7 +47,13 @@ import type {
   DashboardChartPreferences,
   DashboardFilters,
 } from '@/features/dashboard/types'
-import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
+import {
+  detectCalendarMonth,
+  getCalendarMonthRange,
+  getRollingDateRange,
+  type CalendarMonth,
+  type TimeGranularity,
+} from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -111,6 +118,12 @@ export function ModelsFilter(props: ModelsFilterProps) {
   const [selectedRange, setSelectedRange] = useState<number | null>(() =>
     detectQuickRangeDays(props.currentFilters)
   )
+  const [selectedMonth, setSelectedMonth] = useState<CalendarMonth | null>(() =>
+    detectCalendarMonth(
+      props.currentFilters?.start_timestamp,
+      props.currentFilters?.end_timestamp
+    )
+  )
 
   const handleOpenChange = (nextOpen: boolean) => {
     // Sync the editing state from the applied filters every time the dialog
@@ -120,6 +133,9 @@ export function ModelsFilter(props: ModelsFilterProps) {
         props.currentFilters ?? buildDefaultDashboardFilters(props.preferences)
       setFilters(applied)
       setSelectedRange(detectQuickRangeDays(applied))
+      setSelectedMonth(
+        detectCalendarMonth(applied.start_timestamp, applied.end_timestamp)
+      )
     }
     setOpen(nextOpen)
   }
@@ -142,6 +158,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
       end_timestamp: end,
     })
     setSelectedRange(days)
+    setSelectedMonth(null)
     props.onReset()
     setOpen(false)
   }
@@ -153,6 +170,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
     setFilters((prev) => ({ ...prev, [field]: value }))
     if (field === 'start_timestamp' || field === 'end_timestamp') {
       setSelectedRange(null)
+      setSelectedMonth(null)
     }
   }
 
@@ -166,6 +184,19 @@ export function ModelsFilter(props: ModelsFilterProps) {
       time_granularity: granularityForRangeDays(days),
     }))
     setSelectedRange(days)
+    setSelectedMonth(null)
+  }
+
+  const handleCalendarMonth = (month: CalendarMonth) => {
+    const { start, end } = getCalendarMonthRange(month)
+    setFilters((prev) => ({
+      ...prev,
+      start_timestamp: start,
+      end_timestamp: end,
+      time_granularity: 'day',
+    }))
+    setSelectedRange(null)
+    setSelectedMonth(month)
   }
 
   return (
@@ -184,7 +215,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
           'Filter the model analytics view by time range and user.'
       )}
       contentClassName='max-sm:h-dvh max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:p-4 sm:max-w-lg'
-      contentHeight='min(48vh, 460px)'
+      contentHeight='min(62vh, 620px)'
       footerClassName='grid grid-cols-2 gap-2 sm:flex'
       footer={
         <>
@@ -227,6 +258,14 @@ export function ModelsFilter(props: ModelsFilterProps) {
             </div>
           </div>
 
+          <SectionDivider label={t('Whole month')} />
+
+          <CalendarMonthRange
+            selected={selectedMonth}
+            onSelect={handleCalendarMonth}
+            className='grid grid-cols-3'
+          />
+
           <SectionDivider label={t('Custom Time Range')} />
 
           {/* Custom time range */}
@@ -259,7 +298,9 @@ export function ModelsFilter(props: ModelsFilterProps) {
               <SectionDivider label={t('Chart Settings')} />
 
               <div className='grid gap-2'>
-                <Label htmlFor='time_granularity'>{t('Time Granularity')}</Label>
+                <Label htmlFor='time_granularity'>
+                  {t('Time Granularity')}
+                </Label>
                 <Select
                   items={TIME_GRANULARITY_OPTIONS.map((option) => ({
                     value: option.value,

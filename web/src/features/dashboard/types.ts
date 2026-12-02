@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { TimeGranularity } from '@/lib/time'
+import type { CalendarMonth, TimeGranularity } from '@/lib/time'
 
 // ============================================================================
 // Quota & Usage Data Types
@@ -250,12 +250,14 @@ export interface DashboardChartPreferences {
 export interface UserChartsFilters {
   timeGranularity: TimeGranularity
   selectedRange: number
+  calendarMonth?: CalendarMonth | null
   topUserLimit: number
 }
 
 export interface AgentChartsFilters {
   timeGranularity: TimeGranularity
   selectedRange: number
+  calendarMonth?: CalendarMonth | null
   topAgentLimit: number
 }
 

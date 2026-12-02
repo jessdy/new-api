@@ -97,6 +97,73 @@ export function getRollingDateRange(
   return { start, end }
 }
 
+/** Calendar month, with `month` as a zero-based index. */
+export type CalendarMonth = {
+  year: number
+  month: number
+}
+
+export function calendarMonthKey(month: CalendarMonth): string {
+  return `${month.year}-${month.month}`
+}
+
+/**
+ * Inclusive range for one calendar month in local time.
+ * The current month ends at `now`; earlier months end at 23:59:59.999.
+ */
+export function getCalendarMonthRange(
+  month: CalendarMonth,
+  now: Date = new Date()
+): { start: Date; end: Date } {
+  const start = new Date(month.year, month.month, 1, 0, 0, 0, 0)
+  const monthEnd = new Date(month.year, month.month + 1, 0, 23, 59, 59, 999)
+  const isCurrent =
+    now.getFullYear() === month.year && now.getMonth() === month.month
+  const end =
+    isCurrent && now.getTime() < monthEnd.getTime() ? new Date(now) : monthEnd
+  return { start, end }
+}
+
+/** Most recent calendar months, current month first. */
+export function listRecentCalendarMonths(
+  count: number,
+  now: Date = new Date()
+): CalendarMonth[] {
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - index, 1)
+    return { year: date.getFullYear(), month: date.getMonth() }
+  })
+}
+
+/**
+ * Returns the calendar month when the range covers that whole month.
+ * The current month matches any range that starts at midnight on the 1st
+ * and ends inside the month.
+ */
+export function detectCalendarMonth(
+  start?: Date,
+  end?: Date,
+  now: Date = new Date()
+): CalendarMonth | null {
+  if (!start || !end || end.getTime() < start.getTime()) return null
+  const month = { year: start.getFullYear(), month: start.getMonth() }
+  const startOfMonth = new Date(month.year, month.month, 1, 0, 0, 0, 0)
+  if (start.getTime() !== startOfMonth.getTime()) return null
+  const endOfMonth = new Date(month.year, month.month + 1, 0, 23, 59, 59, 999)
+  if (end.getTime() === endOfMonth.getTime()) return month
+  const isCurrent =
+    now.getFullYear() === month.year && now.getMonth() === month.month
+  if (
+    isCurrent &&
+    end.getFullYear() === month.year &&
+    end.getMonth() === month.month &&
+    end.getTime() <= endOfMonth.getTime()
+  ) {
+    return month
+  }
+  return null
+}
+
 /**
  * Compute time range as Unix timestamps (seconds)
  * @param days Default number of days if no dates provided

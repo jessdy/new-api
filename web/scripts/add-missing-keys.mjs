@@ -9,6 +9,7 @@ function stableStringify(obj) {
 
 const newKeys = {
   en: {
+    'Whole month': 'Whole month',
     'And {{count}} more errors': 'And {{count}} more errors',
     'CSV exceeds the maximum of {{max}} data rows':
       'CSV exceeds the maximum of {{max}} data rows',
@@ -95,6 +96,7 @@ const newKeys = {
       '{{field}} must be true/false or 1/0',
   },
   zh: {
+    'Whole month': '整月',
     'And {{count}} more errors': '另有 {{count}} 条错误',
     'CSV exceeds the maximum of {{max}} data rows':
       'CSV 超过最大 {{max}} 行数据限制',
@@ -174,6 +176,7 @@ const newKeys = {
     '{{field}} must be true/false or 1/0': '{{field}} 必须为 true/false 或 1/0',
   },
   'zh-TW': {
+    'Whole month': '整月',
     'And {{count}} more errors': '另有 {{count}} 條錯誤',
     'CSV exceeds the maximum of {{max}} data rows':
       'CSV 超過最大 {{max}} 行資料限制',
@@ -253,6 +256,7 @@ const newKeys = {
     '{{field}} must be true/false or 1/0': '{{field}} 必須為 true/false 或 1/0',
   },
   fr: {
+    'Whole month': 'Mois entier',
     'And {{count}} more errors': 'Et {{count}} erreurs supplémentaires',
     'CSV exceeds the maximum of {{max}} data rows':
       'Le CSV dépasse la limite de {{max}} lignes',
@@ -345,6 +349,7 @@ const newKeys = {
       '{{field}} doit être true/false ou 1/0',
   },
   ja: {
+    'Whole month': '月全体',
     'And {{count}} more errors': '他に {{count}} 件のエラー',
     'CSV exceeds the maximum of {{max}} data rows':
       'CSV が最大 {{max}} 行を超えています',
@@ -440,6 +445,7 @@ const newKeys = {
       '{{field}} は true/false または 1/0 である必要があります',
   },
   ru: {
+    'Whole month': 'Весь месяц',
     'And {{count}} more errors': 'И ещё {{count}} ошибок',
     'CSV exceeds the maximum of {{max}} data rows':
       'CSV превышает лимит в {{max}} строк',
@@ -533,6 +539,7 @@ const newKeys = {
       '{{field}} должен быть true/false или 1/0',
   },
   vi: {
+    'Whole month': 'Cả tháng',
     'And {{count}} more errors': 'Và {{count}} lỗi khác',
     'CSV exceeds the maximum of {{max}} data rows':
       'CSV vượt quá tối đa {{max}} dòng',

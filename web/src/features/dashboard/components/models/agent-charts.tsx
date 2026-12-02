@@ -27,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTheme } from '@/context/theme-provider'
 import { getAgentQuotaData } from '@/features/dashboard/api'
+import { CalendarMonthRange } from '@/features/dashboard/components/calendar-month-range'
 import {
   TIME_GRANULARITY_OPTIONS,
   TIME_RANGE_PRESETS,
@@ -42,7 +43,12 @@ import type {
   QuotaDataItem,
 } from '@/features/dashboard/types'
 import { requireServerSuccess } from '@/lib/server-error-message'
-import { getRollingDateRange, type TimeGranularity } from '@/lib/time'
+import {
+  getCalendarMonthRange,
+  getRollingDateRange,
+  type CalendarMonth,
+  type TimeGranularity,
+} from '@/lib/time'
 import { VCHART_OPTION } from '@/lib/vchart'
 
 let themeManagerPromise: Promise<
@@ -86,17 +92,35 @@ export function AgentCharts(props: AgentChartsProps) {
   const topAgentLimit = props.filters.topAgentLimit
   const onFiltersChange = props.onFiltersChange
 
+  const calendarMonth = props.filters.calendarMonth
   const timeRange = useMemo(() => {
-    const { start, end } = getRollingDateRange(selectedRange)
+    const { start, end } = calendarMonth
+      ? getCalendarMonthRange(calendarMonth)
+      : getRollingDateRange(selectedRange)
     return {
       start_timestamp: Math.floor(start.getTime() / 1000),
       end_timestamp: Math.floor(end.getTime() / 1000),
     }
-  }, [selectedRange])
+  }, [calendarMonth, selectedRange])
 
   const handleRangeChange = useCallback(
     (days: number) => {
-      onFiltersChange({ ...props.filters, selectedRange: days })
+      onFiltersChange({
+        ...props.filters,
+        selectedRange: days,
+        calendarMonth: null,
+      })
+    },
+    [onFiltersChange, props.filters]
+  )
+
+  const handleCalendarMonth = useCallback(
+    (month: CalendarMonth) => {
+      onFiltersChange({
+        ...props.filters,
+        calendarMonth: month,
+        timeGranularity: 'day',
+      })
     },
     [onFiltersChange, props.filters]
   )
@@ -108,6 +132,7 @@ export function AgentCharts(props: AgentChartsProps) {
         ...props.filters,
         timeGranularity: g,
         selectedRange: getDefaultDays(g),
+        calendarMonth: null,
       })
     },
     [onFiltersChange, props.filters]
@@ -175,8 +200,12 @@ export function AgentCharts(props: AgentChartsProps) {
     <div className='space-y-3'>
       <div className='flex items-center gap-1.5 overflow-x-auto pb-1 sm:gap-2'>
         <Tabs
-          value={String(selectedRange)}
-          onValueChange={(value) => handleRangeChange(Number(value))}
+          value={calendarMonth ? 'month' : String(selectedRange)}
+          onValueChange={(value) => {
+            const days = Number(value)
+            if (!Number.isFinite(days)) return
+            handleRangeChange(days)
+          }}
           className='shrink-0'
         >
           <TabsList>
@@ -191,6 +220,12 @@ export function AgentCharts(props: AgentChartsProps) {
             ))}
           </TabsList>
         </Tabs>
+
+        <CalendarMonthRange
+          selected={calendarMonth}
+          onSelect={handleCalendarMonth}
+          className='shrink-0 flex-nowrap'
+        />
 
         <Tabs
           value={timeGranularity}
@@ -252,7 +287,9 @@ export function AgentCharts(props: AgentChartsProps) {
                   <Store />
                 </IconBadge>
                 <div className='min-w-0'>
-                  <div className='text-sm font-semibold'>{t(chart.labelKey)}</div>
+                  <div className='text-sm font-semibold'>
+                    {t(chart.labelKey)}
+                  </div>
                   <div className='text-muted-foreground text-xs'>
                     {t('Usage under each agent channel pool')}
                   </div>
