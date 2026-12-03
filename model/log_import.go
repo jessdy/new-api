@@ -2,7 +2,9 @@ package model
 
 import (
 	"encoding/csv"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"strconv"
@@ -21,6 +23,11 @@ const (
 	LogImportMaxMetadataBytes = 8 * 1024
 	LogImportMaxRequestIDLen  = 64
 	LogImportMaxExternalIDLen = 128
+
+	// logImportBalanceChargedKey is set under admin_info once a consume log's
+	// quota has been debited from the user's balance.
+	logImportBalanceChargedKey = "balance_charged"
+	logImportChargeBatchSize   = 500
 )
 
 var logImportRequiredHeaders = []string{
@@ -94,6 +101,8 @@ type LogImportPreparedRow struct {
 	Duplicate  bool `json:"duplicate,omitempty"`
 	CacheRead  int  `json:"-"`
 	CacheWrite int  `json:"-"`
+	// Charge is the quota debited from the user's balance when the row is written.
+	Charge int `json:"-"`
 }
 
 // LogImportPreviewResult is returned by dry-run validation.
@@ -112,6 +121,19 @@ type LogImportResult struct {
 	SkippedDuplicate int                 `json:"skipped_duplicate"`
 	Failed           int                 `json:"failed"`
 	Errors           []LogImportRowError `json:"errors"`
+}
+
+// LogImportChargeResult summarizes billing of previously imported consume logs.
+// Pending* fields are filled only by a dry run; Charged* fields only by a real run.
+type LogImportChargeResult struct {
+	Scanned        int      `json:"scanned"`
+	AlreadyCharged int      `json:"already_charged"`
+	Pending        int      `json:"pending"`
+	PendingQuota   int64    `json:"pending_quota"`
+	Charged        int      `json:"charged"`
+	ChargedQuota   int64    `json:"charged_quota"`
+	Failed         int      `json:"failed"`
+	Errors         []string `json:"errors,omitempty"`
 }
 
 // ParseLogImportCSV reads a UTF-8 CSV and maps columns by header name.
@@ -269,8 +291,8 @@ func PreviewLogImport(rows []LogImportRow) *LogImportPreviewResult {
 	return result
 }
 
-// ImportLogRows writes non-duplicate validated rows. It never deducts user
-// balance; consume rows only update quota_data usage statistics when enabled.
+// ImportLogRows writes non-duplicate validated rows. Consume rows debit the
+// user's balance by their quota; quota_data usage statistics are updated when enabled.
 func ImportLogRows(rows []LogImportRow) *LogImportResult {
 	prepared, rowErrors := PrepareLogImportRows(rows)
 	result := &LogImportResult{Errors: append([]LogImportRowError{}, rowErrors...)}
@@ -304,7 +326,18 @@ func createImportedLog(item *LogImportPreparedRow) error {
 	if exists {
 		return common.NewMessage("external_id already exists")
 	}
+	if item.Charge > 0 {
+		if err := applyImportedLogCharge(item.Log.UserId, item.Charge); err != nil {
+			return common.NewMessage("Failed to charge user balance: {{error}}", map[string]any{"error": err.Error()})
+		}
+	}
 	if err := createLog(item.Log); err != nil {
+		if item.Charge > 0 {
+			if reverseErr := applyImportedLogCharge(item.Log.UserId, -item.Charge); reverseErr != nil {
+				common.SysError(common.LogText("failed to reverse import charge of %d for user %d (external_id %s): %s",
+					item.Charge, item.Log.UserId, derefExternalID(item.Log.ExternalId), reverseErr.Error()))
+			}
+		}
 		if isUniqueConstraintError(err) {
 			return common.NewMessage("external_id already exists")
 		}
@@ -453,6 +486,12 @@ func validateLogImportRow(row LogImportRow) (*LogImportPreparedRow, error) {
 		content = other.setContent([]*common.Message{common.NewMessage("Imported usage log")})
 	}
 
+	var charge int
+	if logType == LogTypeConsume && quota > 0 {
+		charge = quota
+		other.SetAdmin(logImportBalanceChargedKey, true)
+	}
+
 	externalIDCopy := externalID
 	log := &Log{
 		UserId:            userID,
@@ -481,6 +520,7 @@ func validateLogImportRow(row LogImportRow) (*LogImportPreparedRow, error) {
 		Log:        log,
 		CacheRead:  cacheReadTokens,
 		CacheWrite: cacheWriteTokens,
+		Charge:     charge,
 	}, nil
 }
 
@@ -586,6 +626,9 @@ func resolveLogImportQuota(quotaRaw, costAmountRaw, costCurrencyRaw string) (int
 		if err != nil || quota < 0 {
 			return 0, common.NewMessage("quota must be a non-negative integer")
 		}
+		if quota > math.MaxInt32 {
+			return 0, common.NewMessage("quota exceeds the maximum single-request quota")
+		}
 		return quota, nil
 	}
 
@@ -610,7 +653,11 @@ func resolveLogImportQuota(quotaRaw, costAmountRaw, costCurrencyRaw string) (int
 		}
 		usdAmount = amount / rate
 	}
-	return common.QuotaRound(usdAmount * common.QuotaPerUnit), nil
+	quota, err := common.QuotaRoundStrict(usdAmount * common.QuotaPerUnit)
+	if err != nil {
+		return 0, common.NewMessage("cost_amount exceeds the maximum single-request quota")
+	}
+	return quota, nil
 }
 
 func resolveLogImportChannel(channelIDRaw, channelNameRaw string) (int, string, error) {
@@ -726,4 +773,121 @@ func isUniqueConstraintError(err error) bool {
 	return strings.Contains(msg, "unique") ||
 		strings.Contains(msg, "duplicate") ||
 		strings.Contains(msg, "uk_logs_external_id")
+}
+
+// applyImportedLogCharge debits the user's balance and adds to used quota when
+// quota is positive. A negative quota reverses an earlier charge.
+func applyImportedLogCharge(userID int, quota int) error {
+	result := DB.Model(&User{}).Where("id = ?", userID).Updates(map[string]any{
+		"quota":      gorm.Expr("quota - ?", quota),
+		"used_quota": gorm.Expr("used_quota + ?", quota),
+	})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	if err := cacheIncrUserQuota(userID, int64(-quota)); err != nil {
+		common.SysLog(common.LogText("failed to update cached user quota: %s", err.Error()))
+	}
+	return nil
+}
+
+// ChargeImportedLogs bills imported consume logs that do not yet carry the
+// balance_charged marker, debiting each log's stored quota. Rerunning skips
+// charged logs. With dryRun it only reports what would be charged.
+func ChargeImportedLogs(dryRun bool) (*LogImportChargeResult, error) {
+	result := &LogImportChargeResult{}
+	lastID := 0
+	for {
+		var logs []*Log
+		err := LOG_DB.Where(
+			"id > ? AND type = ? AND quota > 0 AND external_id IS NOT NULL AND external_id <> ''",
+			lastID, LogTypeConsume,
+		).Order("id").Limit(logImportChargeBatchSize).Find(&logs).Error
+		if err != nil {
+			return result, err
+		}
+		if len(logs) == 0 {
+			return result, nil
+		}
+		for _, log := range logs {
+			lastID = log.Id
+			result.Scanned++
+			if isImportedLogCharged(log.Other) {
+				result.AlreadyCharged++
+				continue
+			}
+			if dryRun {
+				result.Pending++
+				result.PendingQuota += int64(log.Quota)
+				continue
+			}
+			// Build the marked admin_info before debiting, so a malformed log never
+			// ends up charged without its marker.
+			marked, markErr := markImportedLogCharged(log.Other)
+			if markErr != nil {
+				result.Failed++
+				result.Errors = append(result.Errors, fmt.Sprintf("log %d: %s", log.Id, markErr.Error()))
+				continue
+			}
+			if err := applyImportedLogCharge(log.UserId, log.Quota); err != nil {
+				result.Failed++
+				result.Errors = append(result.Errors, fmt.Sprintf("log %d: %s", log.Id, err.Error()))
+				continue
+			}
+			if err := LOG_DB.Model(&Log{}).Where("id = ?", log.Id).Update("other", marked).Error; err != nil {
+				return result, fmt.Errorf("log %d was charged but its marker was not saved, reconcile before rerunning: %w", log.Id, err)
+			}
+			result.Charged++
+			result.ChargedQuota += int64(log.Quota)
+		}
+	}
+}
+
+// isImportedLogCharged reports whether admin_info already records a balance charge.
+func isImportedLogCharged(other string) bool {
+	var values map[string]json.RawMessage
+	if err := common.UnmarshalJsonStr(other, &values); err != nil {
+		return false
+	}
+	rawAdmin, ok := values[logOtherAdminInfoKey]
+	if !ok {
+		return false
+	}
+	var admin map[string]json.RawMessage
+	if err := common.Unmarshal(rawAdmin, &admin); err != nil {
+		return false
+	}
+	_, charged := admin[logImportBalanceChargedKey]
+	return charged
+}
+
+// markImportedLogCharged returns other with admin_info.balance_charged set and
+// every other field kept as raw JSON.
+func markImportedLogCharged(other string) (string, error) {
+	values := map[string]json.RawMessage{}
+	if other != "" {
+		if err := common.UnmarshalJsonStr(other, &values); err != nil {
+			return "", err
+		}
+	}
+	admin := map[string]json.RawMessage{}
+	if rawAdmin, ok := values[logOtherAdminInfoKey]; ok {
+		if err := common.Unmarshal(rawAdmin, &admin); err != nil {
+			return "", err
+		}
+	}
+	admin[logImportBalanceChargedKey] = json.RawMessage("true")
+	encodedAdmin, err := common.Marshal(admin)
+	if err != nil {
+		return "", err
+	}
+	values[logOtherAdminInfoKey] = encodedAdmin
+	encoded, err := common.Marshal(values)
+	if err != nil {
+		return "", err
+	}
+	return string(encoded), nil
 }

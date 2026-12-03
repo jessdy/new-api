@@ -52,8 +52,8 @@ const newKeys = {
     'Row {{row}}: {{message}}': 'Row {{row}}: {{message}}',
     'Selected file: {{name}}': 'Selected file: {{name}}',
     'USDExchangeRate is not configured': 'USDExchangeRate is not configured',
-    'Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.':
-      'Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.',
+    'Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.':
+      'Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.',
     'User not found: {{id}}': 'User not found: {{id}}',
     'User not found: {{username}}': 'User not found: {{username}}',
     'channel_id and channel_name refer to different channels':
@@ -138,8 +138,8 @@ const newKeys = {
     'Row {{row}}: {{message}}': '第 {{row}} 行：{{message}}',
     'Selected file: {{name}}': '已选择文件：{{name}}',
     'USDExchangeRate is not configured': '未配置 USDExchangeRate',
-    'Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.':
-      '上传用量日志 CSV 模板。导入仅写入历史日志与用量统计，不扣除用户余额。',
+    'Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.':
+      '上传用量日志 CSV 模板。导入的消费日志将按 quota 扣除用户余额。',
     'User not found: {{id}}': '未找到用户：{{id}}',
     'User not found: {{username}}': '未找到用户：{{username}}',
     'channel_id and channel_name refer to different channels':
@@ -218,8 +218,8 @@ const newKeys = {
     'Row {{row}}: {{message}}': '第 {{row}} 列：{{message}}',
     'Selected file: {{name}}': '已選擇檔案：{{name}}',
     'USDExchangeRate is not configured': '未設定 USDExchangeRate',
-    'Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.':
-      '上傳用量日誌 CSV 範本。匯入僅寫入歷史日誌與用量統計，不扣除使用者餘額。',
+    'Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.':
+      '上傳用量日誌 CSV 範本。匯入的消費日誌將按 quota 扣除使用者餘額。',
     'User not found: {{id}}': '找不到使用者：{{id}}',
     'User not found: {{username}}': '找不到使用者：{{username}}',
     'channel_id and channel_name refer to different channels':
@@ -303,8 +303,8 @@ const newKeys = {
     'Row {{row}}: {{message}}': 'Ligne {{row}} : {{message}}',
     'Selected file: {{name}}': 'Fichier sélectionné : {{name}}',
     'USDExchangeRate is not configured': 'USDExchangeRate non configuré',
-    'Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.':
-      "Téléversez le modèle CSV. L'import n'écrit que l'historique et les stats, sans débiter les soldes.",
+    'Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.':
+      'Téléversez le modèle CSV. Les journaux de consommation importés débitent le solde utilisateur selon leur quota.',
     'User not found: {{id}}': 'Utilisateur introuvable : {{id}}',
     'User not found: {{username}}': 'Utilisateur introuvable : {{username}}',
     'channel_id and channel_name refer to different channels':
@@ -396,8 +396,8 @@ const newKeys = {
     'Selected file: {{name}}': '選択中のファイル: {{name}}',
     'USDExchangeRate is not configured':
       'USDExchangeRate が設定されていません',
-    'Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.':
-      '使用ログ CSV テンプレートをアップロードします。インポートは履歴と使用統計のみを書き込み、残高は減らしません。',
+    'Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.':
+      '使用ログ CSV テンプレートをアップロードします。インポートされた消費ログは quota に応じてユーザー残高から差し引かれます。',
     'User not found: {{id}}': 'ユーザーが見つかりません: {{id}}',
     'User not found: {{username}}': 'ユーザーが見つかりません: {{username}}',
     'channel_id and channel_name refer to different channels':
@@ -492,8 +492,8 @@ const newKeys = {
     'Row {{row}}: {{message}}': 'Строка {{row}}: {{message}}',
     'Selected file: {{name}}': 'Выбранный файл: {{name}}',
     'USDExchangeRate is not configured': 'USDExchangeRate не настроен',
-    'Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.':
-      'Загрузите CSV-шаблон. Импорт пишет только историю и статистику, не списывая баланс.',
+    'Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.':
+      'Загрузите CSV-шаблон. Импортированные журналы расхода списывают баланс пользователя по значению quota.',
     'User not found: {{id}}': 'Пользователь не найден: {{id}}',
     'User not found: {{username}}': 'Пользователь не найден: {{username}}',
     'channel_id and channel_name refer to different channels':
@@ -583,8 +583,8 @@ const newKeys = {
     'Row {{row}}: {{message}}': 'Dòng {{row}}: {{message}}',
     'Selected file: {{name}}': 'Tệp đã chọn: {{name}}',
     'USDExchangeRate is not configured': 'Chưa cấu hình USDExchangeRate',
-    'Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.':
-      'Tải lên mẫu CSV nhật ký sử dụng. Nhập chỉ ghi lịch sử và thống kê, không trừ số dư.',
+    'Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.':
+      'Tải lên mẫu CSV nhật ký sử dụng. Nhật ký tiêu thụ được nhập sẽ trừ số dư người dùng theo quota.',
     'User not found: {{id}}': 'Không tìm thấy người dùng: {{id}}',
     'User not found: {{username}}': 'Không tìm thấy người dùng: {{username}}',
     'channel_id and channel_name refer to different channels':

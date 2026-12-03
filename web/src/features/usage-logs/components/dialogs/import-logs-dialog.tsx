@@ -153,7 +153,7 @@ export function ImportLogsDialog() {
       }
       title={t('Import logs')}
       description={t(
-        'Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.'
+        'Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.'
       )}
       contentClassName='sm:max-w-lg'
       footer={

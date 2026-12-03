@@ -35,8 +35,8 @@ func PreviewLogImport(c *gin.Context) {
 	common.ApiSuccess(c, model.PreviewLogImport(rows))
 }
 
-// ImportLogs writes validated CSV rows as historical usage logs without
-// deducting user balance.
+// ImportLogs writes validated CSV rows as historical usage logs and debits
+// the user balance for consume rows.
 func ImportLogs(c *gin.Context) {
 	rows, err := readLogImportUpload(c)
 	if err != nil {

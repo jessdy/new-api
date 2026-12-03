@@ -7129,7 +7129,7 @@
     "Upload photo": "上傳相片",
     "Upload plugin": "上傳外掛",
     "Upload task plugin": "上傳任务外掛",
-    "Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.": "上傳用量日誌 CSV 範本。匯入僅寫入歷史日誌與用量統計，不扣除使用者餘額。",
+    "Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.": "上傳用量日誌 CSV 範本。匯入的消費日誌將按 quota 扣除使用者餘額。",
     "Upload this exact application public key in the Alipay Open Platform console for this App ID. Invalid signature usually means the console has a different key.": "請把這段應用程式公鑰原樣上傳到此 App ID 的支付寶開放平台。出現 invalid-signature，通常是控制台中的應用程式公鑰與這裡的應用程式私鑰不是同一對。",
     "Uploading a plugin is an administrator-level trust decision. A plugin can access channel credentials and shape upstream requests. Review its source and diff before activation.": "上傳外掛属于管理员级信任行为。外掛可访问渠道凭据并构造上游请求，请在激活前审查原始碼及差异。",
     "Uploading...": "上傳中...",

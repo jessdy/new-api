@@ -6,7 +6,7 @@
 - `POST /api/log/import/preview` 预检（不写库）
 - `POST /api/log/import` 执行导入（`multipart/form-data`，字段名 `file`）
 
-导入按 `external_id` 幂等去重；只写历史日志与用量统计，**不扣用户余额**。
+导入按 `external_id` 幂等去重；写入历史日志与用量统计，并按 `quota` 扣除用户余额（`log_type=consume`）。
 
 ## 文件
 
@@ -63,7 +63,7 @@ CNY: quota = round(cost_amount / USDExchangeRate * QuotaPerUnit)
 
 ## 注意
 
-- 导入是审计导入，只写历史日志和使用统计，不扣用户余额，不调用模型。
+- 导入的消费日志按 `quota` 扣除用户余额并累计已用额度，不调用模型，不扣令牌额度。错误日志不扣费。
 - 不要填写 API Key、Cookie、Authorization 等敏感信息。
 - 失败请求使用 `log_type=error`，并把错误码和错误信息填入对应字段。
 - `metadata_json` 必须是 JSON 对象；保留字段会被拒绝或清理。

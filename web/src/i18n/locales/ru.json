@@ -7129,7 +7129,7 @@
     "Upload photo": "Загрузить фото",
     "Upload plugin": "Загрузить плагин",
     "Upload task plugin": "Загрузить плагин задач",
-    "Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.": "Загрузите CSV-шаблон. Импорт пишет только историю и статистику, не списывая баланс.",
+    "Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.": "Загрузите CSV-шаблон. Импортированные журналы расхода списывают баланс пользователя по значению quota.",
     "Upload this exact application public key in the Alipay Open Platform console for this App ID. Invalid signature usually means the console has a different key.": "Загрузите этот открытый ключ приложения в консоль Alipay для данного App ID. invalid-signature обычно означает, что в консоли другой ключ.",
     "Uploading a plugin is an administrator-level trust decision. A plugin can access channel credentials and shape upstream requests. Review its source and diff before activation.": "Загрузка плагина — решение об уровне доверия администратора. Плагин может получать доступ к данным каналов и формировать запросы к провайдеру. Перед активацией проверьте код и различия.",
     "Uploading...": "Загрузка...",

@@ -70,7 +70,7 @@ func TestResolveLogImportQuotaPrefersQuotaAndConvertsCNY(t *testing.T) {
 	assert.Equal(t, 1500, quota)
 }
 
-func TestImportLogRowsIsIdempotentAndDoesNotChangeUserQuota(t *testing.T) {
+func TestImportLogRowsChargesConsumeOnceAndIsIdempotent(t *testing.T) {
 	setupLogImportTestDB(t)
 	oldQuotaPerUnit := common.QuotaPerUnit
 	oldRate := operation_setting.USDExchangeRate
@@ -137,8 +137,72 @@ func TestImportLogRowsIsIdempotentAndDoesNotChangeUserQuota(t *testing.T) {
 
 	reloaded, err := GetUserById(user.Id, true)
 	require.NoError(t, err)
-	assert.Equal(t, 10000, reloaded.Quota)
-	assert.Equal(t, 100, reloaded.UsedQuota)
+	assert.Equal(t, 8500, reloaded.Quota)
+	assert.Equal(t, 1600, reloaded.UsedQuota)
+	assert.True(t, isImportedLogCharged(stored.Other))
+}
+
+func TestChargeImportedLogsBillsHistoricalConsumeLogsOnce(t *testing.T) {
+	setupLogImportTestDB(t)
+	user := User{
+		Username:    "carol-import",
+		Password:    "unused-password-hash",
+		Role:        common.RoleCommonUser,
+		Status:      common.UserStatusEnabled,
+		Group:       "default",
+		Quota:       10000,
+		AuthVersion: 1,
+	}
+	require.NoError(t, DB.Create(&user).Error)
+
+	externalID := "brcloud-history-1"
+	consume := Log{
+		UserId:     user.Id,
+		Username:   user.Username,
+		CreatedAt:  1700000000,
+		Type:       LogTypeConsume,
+		ModelName:  "gpt-5.4",
+		Quota:      1500,
+		ExternalId: &externalID,
+		Other:      `{"admin_info":{"imported":true,"external_id":"brcloud-history-1"}}`,
+	}
+	errorExternalID := "brcloud-history-error"
+	errorLog := Log{
+		UserId:     user.Id,
+		CreatedAt:  1700000001,
+		Type:       LogTypeError,
+		ModelName:  "gpt-5.4",
+		Quota:      0,
+		ExternalId: &errorExternalID,
+	}
+	require.NoError(t, LOG_DB.Create(&consume).Error)
+	require.NoError(t, LOG_DB.Create(&errorLog).Error)
+
+	dryRun, err := ChargeImportedLogs(true)
+	require.NoError(t, err)
+	assert.Equal(t, 1, dryRun.Pending)
+	assert.EqualValues(t, 1500, dryRun.PendingQuota)
+	assert.Equal(t, 0, dryRun.Charged)
+
+	result, err := ChargeImportedLogs(false)
+	require.NoError(t, err)
+	assert.Equal(t, 1, result.Charged)
+	assert.EqualValues(t, 1500, result.ChargedQuota)
+	assert.Equal(t, 0, result.Failed)
+
+	again, err := ChargeImportedLogs(false)
+	require.NoError(t, err)
+	assert.Equal(t, 0, again.Charged)
+	assert.Equal(t, 1, again.AlreadyCharged)
+
+	reloaded, err := GetUserById(user.Id, true)
+	require.NoError(t, err)
+	assert.Equal(t, 8500, reloaded.Quota)
+	assert.Equal(t, 1500, reloaded.UsedQuota)
+
+	var stored Log
+	require.NoError(t, LOG_DB.First(&stored, consume.Id).Error)
+	assert.True(t, isImportedLogCharged(stored.Other))
 }
 
 func TestPrepareLogImportRowsRejectsReservedMetadata(t *testing.T) {

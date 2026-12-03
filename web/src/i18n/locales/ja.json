@@ -7129,7 +7129,7 @@
     "Upload photo": "写真をアップロード",
     "Upload plugin": "プラグインをアップロード",
     "Upload task plugin": "タスクプラグインをアップロード",
-    "Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.": "使用ログ CSV テンプレートをアップロードします。インポートは履歴と使用統計のみを書き込み、残高は減らしません。",
+    "Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.": "使用ログ CSV テンプレートをアップロードします。インポートされた消費ログは quota に応じてユーザー残高から差し引かれます。",
     "Upload this exact application public key in the Alipay Open Platform console for this App ID. Invalid signature usually means the console has a different key.": "このアプリ公開鍵を、このApp IDのAlipayオープンプラットフォームにそのままアップロードしてください。invalid-signatureは、コンソールの公開鍵がここの秘密鍵と対になっていない場合に出ます。",
     "Uploading a plugin is an administrator-level trust decision. A plugin can access channel credentials and shape upstream requests. Review its source and diff before activation.": "プラグインのアップロードは管理者レベルの信頼判断です。プラグインはチャネル認証情報にアクセスし、上流リクエストを構成できます。有効化前にソースと差分を確認してください。",
     "Uploading...": "アップロード中...",

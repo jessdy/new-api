@@ -7129,7 +7129,7 @@
     "Upload photo": "Upload photo",
     "Upload plugin": "Upload plugin",
     "Upload task plugin": "Upload task plugin",
-    "Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.": "Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.",
+    "Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.": "Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.",
     "Upload this exact application public key in the Alipay Open Platform console for this App ID. Invalid signature usually means the console has a different key.": "Upload this exact application public key in the Alipay Open Platform console for this App ID. Invalid signature usually means the console has a different key.",
     "Uploading a plugin is an administrator-level trust decision. A plugin can access channel credentials and shape upstream requests. Review its source and diff before activation.": "Uploading a plugin is an administrator-level trust decision. A plugin can access channel credentials and shape upstream requests. Review its source and diff before activation.",
     "Uploading...": "Uploading...",

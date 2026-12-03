@@ -7129,7 +7129,7 @@
     "Upload photo": "Tải ảnh lên",
     "Upload plugin": "Tải plugin lên",
     "Upload task plugin": "Tải plugin tác vụ lên",
-    "Upload the usage-log CSV template. Import writes historical logs and usage statistics only; it does not deduct user balances.": "Tải lên mẫu CSV nhật ký sử dụng. Nhập chỉ ghi lịch sử và thống kê, không trừ số dư.",
+    "Upload the usage-log CSV template. Imported consume logs are charged to the user balance by their quota.": "Tải lên mẫu CSV nhật ký sử dụng. Nhật ký tiêu thụ được nhập sẽ trừ số dư người dùng theo quota.",
     "Upload this exact application public key in the Alipay Open Platform console for this App ID. Invalid signature usually means the console has a different key.": "Tải đúng khóa công khai ứng dụng này lên bảng điều khiển Alipay của App ID. invalid-signature thường nghĩa là khóa trên console không khớp với khóa riêng ở đây.",
     "Uploading a plugin is an administrator-level trust decision. A plugin can access channel credentials and shape upstream requests. Review its source and diff before activation.": "Tải plugin lên là quyết định tin cậy ở cấp quản trị viên. Plugin có thể truy cập thông tin xác thực của kênh và tạo yêu cầu tới thượng nguồn. Hãy xem mã nguồn và phần khác biệt trước khi kích hoạt.",
     "Uploading...": "Đang tải lên...",
