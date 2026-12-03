@@ -121,14 +121,32 @@ function LegalLinks(props: { leadingSeparator?: boolean }) {
   )
 }
 
+const ICP_FILING_NUMBER = '黔ICP备2026017239号-1'
+const ICP_FILING_URL = 'https://beian.miit.gov.cn/'
+
+// Shows the ICP filing number linking to the MIIT lookup site.
+function IcpFiling() {
+  const { t } = useTranslation()
+  return (
+    <a
+      href={ICP_FILING_URL}
+      target='_blank'
+      rel='noopener noreferrer'
+      className='hover:text-foreground transition-colors duration-200'
+    >
+      {t('ICP Filing No.:')}
+      {ICP_FILING_NUMBER}
+    </a>
+  )
+}
+
 // inline=true returns just the inner span for composition in a parent flex
 // row. inline=false wraps in a centered/right-aligned div (default).
 function ProjectAttribution(props: { currentYear: number; inline?: boolean }) {
   const { t } = useTranslation()
   const content = (
     <span className='text-muted-foreground/45'>
-      &copy; {props.currentYear}{' '}
-      . {t(NEW_API_FOOTER_ATTRIBUTION_KEY)}
+      &copy; {props.currentYear} . {t(NEW_API_FOOTER_ATTRIBUTION_KEY)}
     </span>
   )
   if (props.inline) {
@@ -229,6 +247,7 @@ export function Footer(props: FooterProps) {
               dangerouslySetInnerHTML={{ __html: footerHtml }}
             />
             <div className='border-border/60 text-muted-foreground/45 flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t pt-4 text-xs sm:w-auto sm:justify-end sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5'>
+              <IcpFiling />
               极算工厂 <ProjectAttribution currentYear={currentYear} inline />
             </div>
           </div>
@@ -263,14 +282,14 @@ export function Footer(props: FooterProps) {
           {/* Links columns */}
           {isDemoSiteMode && (
             <div className='grid grid-cols-3 gap-8 md:gap-16'>
-              {displayColumns.map((column, index) => (
-                <div key={index}>
+              {displayColumns.map((column) => (
+                <div key={column.title}>
                   <p className='text-muted-foreground/50 mb-3 text-xs font-medium tracking-wider uppercase'>
                     {t(column.title)}
                   </p>
                   <ul className='space-y-2.5'>
-                    {column.links.map((link, linkIndex) => (
-                      <li key={linkIndex}>
+                    {column.links.map((link) => (
+                      <li key={link.href}>
                         <FooterLinkItem link={link} />
                       </li>
                     ))}
@@ -290,6 +309,7 @@ export function Footer(props: FooterProps) {
               {props.copyright ?? t('footer.defaultCopyright')}
             </span>
             <LegalLinks leadingSeparator />
+            <IcpFiling />
           </div>
           <ProjectAttribution currentYear={currentYear} />
         </div>

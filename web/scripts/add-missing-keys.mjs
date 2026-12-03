@@ -9,6 +9,7 @@ function stableStringify(obj) {
 
 const newKeys = {
   en: {
+    'ICP Filing No.:': 'ICP Filing No.:',
     'Whole month': 'Whole month',
     'And {{count}} more errors': 'And {{count}} more errors',
     'CSV exceeds the maximum of {{max}} data rows':
@@ -96,6 +97,7 @@ const newKeys = {
       '{{field}} must be true/false or 1/0',
   },
   zh: {
+    'ICP Filing No.:': '备案号：',
     'Whole month': '整月',
     'And {{count}} more errors': '另有 {{count}} 条错误',
     'CSV exceeds the maximum of {{max}} data rows':
@@ -176,6 +178,7 @@ const newKeys = {
     '{{field}} must be true/false or 1/0': '{{field}} 必须为 true/false 或 1/0',
   },
   'zh-TW': {
+    'ICP Filing No.:': '備案號：',
     'Whole month': '整月',
     'And {{count}} more errors': '另有 {{count}} 條錯誤',
     'CSV exceeds the maximum of {{max}} data rows':
@@ -256,6 +259,7 @@ const newKeys = {
     '{{field}} must be true/false or 1/0': '{{field}} 必須為 true/false 或 1/0',
   },
   fr: {
+    'ICP Filing No.:': 'N° de dépôt ICP :',
     'Whole month': 'Mois entier',
     'And {{count}} more errors': 'Et {{count}} erreurs supplémentaires',
     'CSV exceeds the maximum of {{max}} data rows':
@@ -349,6 +353,7 @@ const newKeys = {
       '{{field}} doit être true/false ou 1/0',
   },
   ja: {
+    'ICP Filing No.:': 'ICP登録番号：',
     'Whole month': '月全体',
     'And {{count}} more errors': '他に {{count}} 件のエラー',
     'CSV exceeds the maximum of {{max}} data rows':
@@ -445,6 +450,7 @@ const newKeys = {
       '{{field}} は true/false または 1/0 である必要があります',
   },
   ru: {
+    'ICP Filing No.:': 'Номер ICP:',
     'Whole month': 'Весь месяц',
     'And {{count}} more errors': 'И ещё {{count}} ошибок',
     'CSV exceeds the maximum of {{max}} data rows':
@@ -539,6 +545,7 @@ const newKeys = {
       '{{field}} должен быть true/false или 1/0',
   },
   vi: {
+    'ICP Filing No.:': 'Số hồ sơ ICP:',
     'Whole month': 'Cả tháng',
     'And {{count}} more errors': 'Và {{count}} lỗi khác',
     'CSV exceeds the maximum of {{max}} data rows':
