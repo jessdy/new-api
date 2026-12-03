@@ -17,16 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { TFunction } from 'i18next'
-import {
-  Box,
-  CreditCard,
-  Radio,
-  Receipt,
-  Tags,
-  Users,
-} from 'lucide-react'
+import { Box, CreditCard, Radio, Receipt, Tags, Users } from 'lucide-react'
 
 import { AGENT_SECTIONS } from '@/features/agent/section-registry'
+import { ROLE } from '@/lib/roles'
 
 import type { NavGroup, SidebarView } from '../types'
 
@@ -48,6 +42,7 @@ function getAgentConsoleNavGroups(t: TFunction): NavGroup[] {
         title: t(section.titleKey),
         url: `/agent/${section.id}`,
         icon: AGENT_SECTION_ICONS[section.id],
+        ...(section.id === 'channels' ? { requiredRole: ROLE.ADMIN } : {}),
       })),
     },
   ]
@@ -56,9 +51,8 @@ function getAgentConsoleNavGroups(t: TFunction): NavGroup[] {
 /**
  * Nested sidebar view for `/agent/*`.
  *
- * Replaces the root navigation with Channels / Models / Pricing / Users /
- * Payment / Settlement so both reseller accounts and admins managing a
- * specific agent get the same secondary menu.
+ * Replaces the root navigation with the agent workspace. Channel assignment
+ * stays visible to administrators; reseller accounts do not see it.
  */
 export const AGENT_CONSOLE_VIEW: SidebarView = {
   id: 'agent-console',

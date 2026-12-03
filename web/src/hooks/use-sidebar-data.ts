@@ -129,7 +129,7 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
           },
           {
             title: t('Agent Console'),
-            url: '/agent/channels',
+            url: '/agent/models',
             activeUrls: [
               '/agent',
               '/agent/channels',

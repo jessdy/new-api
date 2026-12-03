@@ -104,7 +104,7 @@ describe('security sidebar visibility', () => {
       result.current
         .find((group) => group.id === 'personal')
         ?.items.map((item) => item.title)
-    ).toEqual(['Wallet', 'Profile', 'Security & Access'])
+    ).toEqual(['Wallet', 'Profile', 'Security & Access', 'Agent Console'])
     expect(
       result.current
         .flatMap((group) => group.items)
@@ -318,5 +318,52 @@ describe('model pricing badge', () => {
     ).toBeInTheDocument()
     expect(get).not.toHaveBeenCalledWith('/api/option/model_pricing/issues')
     expect(badgedEntries()).toHaveLength(0)
+  })
+})
+
+describe('agent console sidebar', () => {
+  function MenuTitles() {
+    const { navGroups } = useSidebarView()
+    const titles = navGroups.flatMap((group) =>
+      group.items.map((item) => item.title)
+    )
+    return (
+      <ul aria-label='Agent menu'>
+        {titles.map((title) => (
+          <li key={title}>{title}</li>
+        ))}
+      </ul>
+    )
+  }
+
+  async function renderMenu(role: number) {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    client.setQueryData(['status'], { SidebarModulesAdmin: '' })
+    useAuthStore.getState().auth.setUser({ id: 1, username: 'agent', role })
+    const router = createRouter({
+      routeTree: createRootRoute({ component: MenuTitles }),
+      history: createMemoryHistory({ initialEntries: ['/agent/models'] }),
+    })
+    await router.load()
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    )
+  }
+
+  it('hides Channels from an agent and keeps it for an administrator', async () => {
+    await renderMenu(ROLE.AGENT)
+    expect(
+      await screen.findByRole('list', { name: 'Agent menu' })
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Channels')).not.toBeInTheDocument()
+    expect(screen.getByText('Models')).toBeInTheDocument()
+
+    cleanup()
+    await renderMenu(ROLE.ADMIN)
+    expect(await screen.findByText('Channels')).toBeInTheDocument()
   })
 })

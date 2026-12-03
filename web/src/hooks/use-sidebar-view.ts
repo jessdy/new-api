@@ -36,6 +36,17 @@ import { useSidebarData } from './use-sidebar-data'
 /** Sentinel key used for the root navigation in animation `key=` props */
 const ROOT_VIEW_KEY = '__root'
 
+function filterNavGroupsByRole(groups: NavGroup[], role: number): NavGroup[] {
+  return groups.map((group) => {
+    const items = group.items.filter((item) => {
+      if (item.requiredRole === undefined) return true
+      if (item.requiredRoleExact) return role === item.requiredRole
+      return role >= item.requiredRole
+    })
+    return items.length === group.items.length ? group : { ...group, items }
+  })
+}
+
 /**
  * Resolve the active sidebar view for the current location.
  *
@@ -46,8 +57,8 @@ const ROOT_VIEW_KEY = '__root'
  *     · `useSidebarConfig` (admin × user `sidebar_modules` overlay).
  *
  * Nested views are intentionally NOT passed through `useSidebarConfig`
- * — those filters target known dashboard URLs only, and gating is
- * already enforced at the route level (`beforeLoad` redirects).
+ * — those filters target known dashboard URLs only. `requiredRole` still
+ * applies, and route `beforeLoad` redirects enforce access.
  */
 export function useSidebarView(): ResolvedSidebarView {
   const { t } = useTranslation()
@@ -61,16 +72,12 @@ export function useSidebarView(): ResolvedSidebarView {
   const rootNavGroups = useMemo<NavGroup[]>(() => {
     const role = userRole ?? ROLE.GUEST
     const isAdmin = role >= ROLE.ADMIN
-    return configFilteredRoot
-      .filter((group) => (group.id === 'admin' ? isAdmin : true))
-      .map((group) => {
-        const items = group.items.filter((item) => {
-          if (item.requiredRole === undefined) return true
-          if (item.requiredRoleExact) return role === item.requiredRole
-          return role >= item.requiredRole
-        })
-        return items.length === group.items.length ? group : { ...group, items }
-      })
+    return filterNavGroupsByRole(
+      configFilteredRoot.filter((group) =>
+        group.id === 'admin' ? isAdmin : true
+      ),
+      role
+    )
   }, [configFilteredRoot, userRole])
 
   const view = resolveSidebarView(pathname)
@@ -79,7 +86,10 @@ export function useSidebarView(): ResolvedSidebarView {
     return {
       key: view.id,
       view,
-      navGroups: view.getNavGroups(t, badges),
+      navGroups: filterNavGroupsByRole(
+        view.getNavGroups(t, badges),
+        userRole ?? ROLE.GUEST
+      ),
     }
   }
 

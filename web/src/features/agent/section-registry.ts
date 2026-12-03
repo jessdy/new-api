@@ -37,6 +37,11 @@ export function isAgentSectionId(value: string): value is AgentSectionId {
   return AGENT_SECTION_IDS.includes(value as AgentSectionId)
 }
 
+/** Agents manage models, not channel assignment. Admins keep the channels page. */
+export function agentLandingSection(isAgent: boolean): AgentSectionId {
+  return isAgent ? 'models' : AGENT_DEFAULT_SECTION
+}
+
 export function agentSectionPath(section: AgentSectionId): string {
   return `/agent/${section}`
 }

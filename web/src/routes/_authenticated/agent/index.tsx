@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import z from 'zod'
 
-import { AGENT_DEFAULT_SECTION } from '@/features/agent/section-registry'
+import { agentLandingSection } from '@/features/agent/section-registry'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -45,7 +45,7 @@ export const Route = createFileRoute('/_authenticated/agent/')({
     }
     throw redirect({
       to: '/agent/$section',
-      params: { section: AGENT_DEFAULT_SECTION },
+      params: { section: agentLandingSection(isAgent) },
       search,
     })
   },

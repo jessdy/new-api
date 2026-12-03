@@ -21,7 +21,7 @@ import z from 'zod'
 
 import { AgentConsole } from '@/features/agent'
 import {
-  AGENT_DEFAULT_SECTION,
+  agentLandingSection,
   isAgentSectionId,
 } from '@/features/agent/section-registry'
 import { ROLE } from '@/lib/roles'
@@ -49,10 +49,14 @@ export const Route = createFileRoute('/_authenticated/agent/$section')({
     if (!isAgent && !isAdmin) {
       throw redirect({ to: '/403' })
     }
-    if (!isAgentSectionId(params.section)) {
+    const landing = agentLandingSection(isAgent)
+    if (
+      !isAgentSectionId(params.section) ||
+      (isAgent && params.section === 'channels')
+    ) {
       throw redirect({
         to: '/agent/$section',
-        params: { section: AGENT_DEFAULT_SECTION },
+        params: { section: landing },
         search,
       })
     }

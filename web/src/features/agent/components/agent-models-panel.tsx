@@ -71,6 +71,7 @@ export function AgentModelsPanel(props: AgentModelsPanelProps) {
   useSystemConfigStore((state) => state.config.currency)
   const userRole = useAuthStore((state) => state.auth.user?.role ?? 0)
   const canEditCost = userRole >= ROLE.ADMIN
+  const showChannels = userRole !== ROLE.AGENT
   const [filter, setFilter] = useState('')
   const [detailModel, setDetailModel] = useState<AgentModelListItem | null>(
     null
@@ -106,11 +107,12 @@ export function AgentModelsPanel(props: AgentModelsPanelProps) {
     return items.filter(
       (item) =>
         item.model_name.toLowerCase().includes(q) ||
-        (item.channel_names ?? []).some((name) =>
-          name.toLowerCase().includes(q)
-        )
+        (showChannels &&
+          (item.channel_names ?? []).some((name) =>
+            name.toLowerCase().includes(q)
+          ))
     )
-  }, [filter, modelsQuery.data])
+  }, [filter, modelsQuery.data, showChannels])
 
   const detailPricing = useMemo(() => {
     if (!detailModel) return null
@@ -125,8 +127,8 @@ export function AgentModelsPanel(props: AgentModelsPanelProps) {
     return pricingRow(detailModel.model_name, detailModel.cost_effective ?? {})
   }, [detailModel])
 
-  const columns = useMemo<StaticDataTableColumn<AgentModelListItem>[]>(
-    () => [
+  const columns = useMemo<StaticDataTableColumn<AgentModelListItem>[]>(() => {
+    const modelColumns: StaticDataTableColumn<AgentModelListItem>[] = [
       {
         id: 'model',
         header: t('Model'),
@@ -183,9 +185,11 @@ export function AgentModelsPanel(props: AgentModelsPanelProps) {
           </Button>
         ),
       },
-    ],
-    [t]
-  )
+    ]
+    return showChannels
+      ? modelColumns
+      : modelColumns.filter((column) => column.id !== 'channels')
+  }, [showChannels, t])
 
   if (modelsQuery.isLoading) {
     return <LoadingState message={t('Loading models…')} />
@@ -219,7 +223,9 @@ export function AgentModelsPanel(props: AgentModelsPanelProps) {
         <Input
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
-          placeholder={t('Search models or channels')}
+          placeholder={
+            showChannels ? t('Search models or channels') : t('Search models')
+          }
           className='sm:max-w-xs'
         />
       </div>
