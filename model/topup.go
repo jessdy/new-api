@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
@@ -25,6 +26,7 @@ type TopUp struct {
 	CompleteTime    int64   `json:"complete_time"`
 	Status          string  `json:"status"`
 	AgentId         int     `json:"agent_id" gorm:"index;default:0"`
+	Username        string  `json:"username,omitempty" gorm:"-"`
 }
 
 const (
@@ -390,7 +392,50 @@ func GetAllTopUps(pageInfo *common.PageInfo) (topups []*TopUp, total int64, err 
 		return nil, 0, err
 	}
 
+	if err = fillTopUpUsernames(topups); err != nil {
+		return nil, 0, err
+	}
+
 	return topups, total, nil
+}
+
+// fillTopUpUsernames attaches the current username for admin billing history.
+func fillTopUpUsernames(topups []*TopUp) error {
+	if len(topups) == 0 {
+		return nil
+	}
+
+	ids := make([]int, 0, len(topups))
+	seen := make(map[int]struct{}, len(topups))
+	for _, topup := range topups {
+		if topup == nil {
+			continue
+		}
+		if _, ok := seen[topup.UserId]; ok {
+			continue
+		}
+		seen[topup.UserId] = struct{}{}
+		ids = append(ids, topup.UserId)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+
+	var users []User
+	if err := DB.Select("id", "username").Where("id IN ?", ids).Find(&users).Error; err != nil {
+		return err
+	}
+	names := make(map[int]string, len(users))
+	for i := range users {
+		names[users[i].Id] = users[i].Username
+	}
+	for _, topup := range topups {
+		if topup == nil {
+			continue
+		}
+		topup.Username = names[topup.UserId]
+	}
+	return nil
 }
 
 // searchTopUpCountHardLimit 搜索充值记录时 COUNT 的安全上限，
@@ -437,7 +482,7 @@ func SearchUserTopUps(userId int, keyword string, pageInfo *common.PageInfo) (to
 	return topups, total, nil
 }
 
-// SearchAllTopUps 按订单号搜索全平台充值记录（管理员使用，不限制时间窗口）
+// SearchAllTopUps 按订单号、用户名或用户 ID 搜索全平台充值记录（管理员使用，不限制时间窗口）
 func SearchAllTopUps(keyword string, pageInfo *common.PageInfo) (topups []*TopUp, total int64, err error) {
 	tx := DB.Begin()
 	if tx.Error != nil {
@@ -456,7 +501,22 @@ func SearchAllTopUps(keyword string, pageInfo *common.PageInfo) (topups []*TopUp
 			tx.Rollback()
 			return nil, 0, perr
 		}
-		query = query.Where("trade_no LIKE ? ESCAPE '!'", pattern)
+
+		match := tx.Where("trade_no LIKE ? ESCAPE '!'", pattern)
+		if userId, convErr := strconv.Atoi(keyword); convErr == nil && strconv.Itoa(userId) == keyword && userId > 0 {
+			match = match.Or("user_id = ?", userId)
+		}
+
+		var userIDs []int
+		if err = tx.Model(&User{}).Where("username LIKE ? ESCAPE '!'", pattern).Limit(searchTopUpCountHardLimit).Pluck("id", &userIDs).Error; err != nil {
+			tx.Rollback()
+			common.SysError(common.LogText("failed to search top-up users: %s", err.Error()))
+			return nil, 0, common.NewMessage("Failed to search top-up records")
+		}
+		if len(userIDs) > 0 {
+			match = match.Or("user_id IN ?", userIDs)
+		}
+		query = query.Where(match)
 	}
 
 	if err = query.Limit(searchTopUpCountHardLimit).Count(&total).Error; err != nil {
@@ -472,6 +532,9 @@ func SearchAllTopUps(keyword string, pageInfo *common.PageInfo) (topups []*TopUp
 	}
 
 	if err = tx.Commit().Error; err != nil {
+		return nil, 0, err
+	}
+	if err = fillTopUpUsernames(topups); err != nil {
 		return nil, 0, err
 	}
 	return topups, total, nil

@@ -265,6 +265,8 @@ export interface TopupRecord {
   id: number
   /** User ID */
   user_id: number
+  /** Username, filled for admin billing history. */
+  username?: string
   /** Topup amount. Agent orders are already in the display currency. */
   amount: number
   /** Owning agent. Zero means a platform order stored in USD units. */

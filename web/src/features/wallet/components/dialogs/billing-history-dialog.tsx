@@ -113,7 +113,11 @@ export function BillingHistoryDialog({
             <div className='relative flex-1'>
               <Search className='text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2' />
               <Input
-                placeholder={t('Search by order number...')}
+                placeholder={
+                  isAdmin
+                    ? t('Search by order number, username, or user ID...')
+                    : t('Search by order number...')
+                }
                 value={keyword}
                 onChange={(e) => handleSearch(e.target.value)}
                 className='h-9 pl-10'
@@ -213,6 +217,14 @@ export function BillingHistoryDialog({
                                 <Copy className='h-3 w-3' />
                               )}
                             </Button>
+                            {isAdmin && record.username ? (
+                              <StatusBadge
+                                label={record.username}
+                                variant='neutral'
+                                size='sm'
+                                copyText={record.username}
+                              />
+                            ) : null}
                             {isAdmin && record.user_id != null && (
                               <StatusBadge
                                 label={`${t('User ID')}: ${record.user_id}`}

@@ -25,6 +25,7 @@ import { BillingHistoryDialog } from '@/features/wallet/components/dialogs/billi
 import en from '@/i18n/locales/en.json'
 import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { RechargeFormCard } from '../components/recharge-form-card'
 
@@ -71,6 +72,42 @@ it('translates billing history statuses and updates them when the language chang
   for (const label of ['Success', 'Pending', 'Expired']) {
     expect(screen.getByText(label)).toBeVisible()
   }
+})
+
+it('lets an admin see the username and search by user', async () => {
+  useAuthStore.getState().auth.setUser({ id: 1, username: 'admin', role: 10 })
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        total: 1,
+        items: [
+          {
+            id: 1,
+            user_id: 60,
+            username: 'brcloud',
+            status: 'success',
+            amount: 10,
+            money: 10,
+            trade_no: 'order-60',
+            payment_method: 'stripe',
+            create_time: 1,
+          },
+        ],
+      },
+    },
+  })
+  render(
+    <I18nextProvider i18n={i18n}>
+      <BillingHistoryDialog open onOpenChange={vi.fn()} />
+    </I18nextProvider>
+  )
+  expect(
+    await screen.findByPlaceholderText('按订单号、用户名或用户 ID 搜索...')
+  ).toBeVisible()
+  expect(screen.getByText('brcloud')).toBeVisible()
+  expect(screen.getByText('用户 ID: 60')).toBeVisible()
+  useAuthStore.getState().auth.setUser(null)
 })
 
 it.each([
