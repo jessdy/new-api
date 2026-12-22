@@ -29,15 +29,7 @@ type CompanyAboutProps = {
 }
 
 function ProjectAttribution() {
-  const { t } = useTranslation()
-  const currentYear = new Date().getFullYear()
-
-  return (
-    <div className='text-muted-foreground space-y-3 text-sm'>
-      
-      
-    </div>
-  )
+  return <div className='text-muted-foreground space-y-3 text-sm' />
 }
 
 export function CompanyAbout(props: CompanyAboutProps) {

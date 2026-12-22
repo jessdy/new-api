@@ -161,6 +161,9 @@ func GetTopUpById(id int) *TopUp {
 }
 
 func GetTopUpByTradeNo(tradeNo string) *TopUp {
+	if DB == nil {
+		return nil
+	}
 	var topUp *TopUp
 	var err error
 	err = DB.Where("trade_no = ?", tradeNo).First(&topUp).Error

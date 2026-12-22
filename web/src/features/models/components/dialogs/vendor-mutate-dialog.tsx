@@ -244,7 +244,15 @@ export function VendorMutateDialog(props: {
                             <FormControl>
                               <Input
                                 type='number'
-                                {...field}
+                                name={field.name}
+                                ref={field.ref}
+                                onBlur={field.onBlur}
+                                disabled={field.disabled}
+                                value={
+                                  typeof field.value === 'number'
+                                    ? field.value
+                                    : 0
+                                }
                                 onChange={(e) =>
                                   field.onChange(
                                     Number.parseInt(e.target.value, 10) || 0

@@ -699,7 +699,7 @@ func TestAgentAdjustUserQuotaRecordsTopupAndAudit(t *testing.T) {
 	require.NoError(t, db.First(&member, member.Id).Error)
 	assert.Equal(t, 1500, member.Quota)
 
-	logs, total, err := model.GetAllLogs(model.LogTypeTopup, 0, 0, "", "", "", 0, 20, 0, "", "", "")
+	logs, total, err := model.GetAllLogs(model.LogFilter{Type: model.LogTypeTopup}, 0, 20)
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, total)
 	require.Len(t, logs, 1)
@@ -727,6 +727,7 @@ func TestAgentAdjustUserQuotaRecordsTopupAndAudit(t *testing.T) {
 	require.Len(t, selfLogs, 1)
 	assert.Equal(t, "user.quota_add", selfLogs[0].Action)
 	assert.Equal(t, common.RoleAgentUser, selfLogs[0].ActorRole)
+}
 
 // Saving notification settings starts from what the user stored: fields the
 // form does not manage stay, and switches an older client leaves out keep
@@ -807,4 +808,5 @@ func TestUpdateUserSettingKeepsWhatTheRequestLeavesOut(t *testing.T) {
 			require.NoError(t, db.First(&user, user.Id).Error)
 			assert.Equal(t, tc.want, user.GetSetting())
 		})
-	}}
+	}
+}

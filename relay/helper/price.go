@@ -1,21 +1,25 @@
 package helper
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
+	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert/reasoning"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
+	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	hostreasoning "github.com/QuantumNous/new-api/setting/reasoning"
@@ -38,14 +42,6 @@ func modelPriceNotConfiguredError(modelName string, userId int) error {
 		modelName, modelName,
 	)
 }
-
-// https://docs.claude.com/en/docs/build-with-claude/prompt-caching#1-hour-cache-duration
-const claudeCacheCreation1hMultiplier = 6 / 3.75
-
-// defaultTieredPreConsumeMaxTokens is the fallback completion-token estimate
-// used for tiered expression pre-consume when the client omits max_tokens, so
-// the pre-consumed quota still reflects a plausible output cost in paid groups.
-const defaultTieredPreConsumeMaxTokens = 8192
 
 func PrepareEffectivePricing(info *relaycommon.RelayInfo, pricingModelName string) (model.EffectiveModelPricing, error) {
 	result := model.EffectiveModelPricing{
@@ -230,14 +226,16 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 	var cacheCreationRatio float64
 	var cacheCreationRatio5m float64
 	var cacheCreationRatio1h float64
+	var cacheCreationRatio12h float64
 	var audioRatio float64
 	var audioCompletionRatio float64
 	var freeModel bool
 	if !usePrice {
-		preConsumedTokens := common.Max(promptTokens, common.PreConsumedQuota)
-		if meta.MaxTokens != 0 {
-			preConsumedTokens += meta.MaxTokens
+		preConsumeMultiplier, err := operation_setting.InputPreConsumeMultiplier()
+		if err != nil {
+			return hosttypes.PriceData{}, err
 		}
+		preConsumedTokens := float64(promptTokens) * preConsumeMultiplier
 		var success bool
 		var matchName string
 		modelRatio, success, matchName = ratio_setting.GetModelRatio(billingModelName)
@@ -285,16 +283,23 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 		}
 		cacheCreationRatio5m = cacheCreationRatio
 		// 固定1h和5min缓存写入价格的比例
-		cacheCreationRatio1h = cacheCreationRatio * claudeCacheCreation1hMultiplier
+		cacheCreationRatio1h = cacheCreationRatio * hosttypes.ClaudeCacheCreation1hMultiplier
+		cacheCreationRatio12h = cacheCreationRatio * hosttypes.OpenAICacheCreation12hMultiplier
 		ratio := modelRatio * groupRatioInfo.GroupRatio
-		quota, err := common.QuotaFromFloatStrict(float64(preConsumedTokens) * ratio)
+		quota, err := common.QuotaFromFloatStrict(preConsumedTokens * ratio)
 		if err != nil {
 			return hosttypes.PriceData{}, err
 		}
 		preConsumedQuota = quota
+		if _, image := info.Request.(*dto.ImageRequest); image {
+			info.ImageQuotaBeforeGroup = preConsumedTokens * modelRatio
+		}
 	} else {
 		if meta.ImagePriceRatio != 0 {
 			modelPrice = modelPrice * meta.ImagePriceRatio
+		}
+		if _, image := info.Request.(*dto.ImageRequest); image {
+			info.ImageQuotaBeforeGroup = modelPrice * common.QuotaPerUnit
 		}
 	}
 
@@ -318,25 +323,44 @@ func ModelPriceHelper(c *gin.Context, info *relaycommon.RelayInfo, promptTokens 
 	}
 
 	priceData := hosttypes.PriceData{
-		FreeModel:            freeModel,
-		ModelPrice:           modelPrice,
-		ModelRatio:           modelRatio,
-		CompletionRatio:      completionRatio,
-		GroupRatioInfo:       groupRatioInfo,
-		UsePrice:             usePrice,
-		CacheRatio:           cacheRatio,
-		ImageRatio:           imageRatio,
-		AudioRatio:           audioRatio,
-		AudioCompletionRatio: audioCompletionRatio,
-		CacheCreationRatio:   cacheCreationRatio,
-		CacheCreation5mRatio: cacheCreationRatio5m,
-		CacheCreation1hRatio: cacheCreationRatio1h,
-		QuotaToPreConsume:    preConsumedQuota,
+		FreeModel:             freeModel,
+		ModelPrice:            modelPrice,
+		ModelRatio:            modelRatio,
+		CompletionRatio:       completionRatio,
+		GroupRatioInfo:        groupRatioInfo,
+		UsePrice:              usePrice,
+		CacheRatio:            cacheRatio,
+		ImageRatio:            imageRatio,
+		AudioRatio:            audioRatio,
+		AudioCompletionRatio:  audioCompletionRatio,
+		CacheCreationRatio:    cacheCreationRatio,
+		CacheCreation5mRatio:  cacheCreationRatio5m,
+		CacheCreation1hRatio:  cacheCreationRatio1h,
+		CacheCreation12hRatio: cacheCreationRatio12h,
+		QuotaToPreConsume:     preConsumedQuota,
 	}
 	if usePrice {
 		for name, ratio := range meta.BillingRatios {
 			priceData.AddOtherRatio(name, ratio)
 		}
+	}
+	if request, image := info.Request.(*dto.ImageRequest); image {
+		count, err := request.ImageCount(false)
+		if err != nil {
+			return hosttypes.PriceData{}, err
+		}
+		if usePrice {
+			priceData.AddOtherRatio("n", float64(count))
+		}
+		if !usePrice {
+			quota, err := common.QuotaFromFloatStrict(priceData.ApplyOtherRatiosToFloat(info.ImageQuotaBeforeGroup * groupRatioInfo.GroupRatio))
+			if err != nil {
+				return hosttypes.PriceData{}, err
+			}
+			priceData.QuotaToPreConsume = quota
+		}
+	}
+	if usePrice {
 		quotaToPreConsume := priceData.ApplyOtherRatiosToFloat(modelPrice * common.QuotaPerUnit * groupRatioInfo.GroupRatio)
 		quota, err := common.QuotaFromFloatStrict(quotaToPreConsume)
 		if err != nil {
@@ -479,6 +503,11 @@ func resolveBillingModelName(origin string) string {
 	}
 	candidates = append(candidates, hostreasoning.CanonicalBillingModelNames(origin)...)
 	base := hostreasoning.BaseModelName(origin)
+	// DeepSeek thinking tails (-none/-low/-max) bill at the base model's price,
+	// with or without @ modifiers after them.
+	if deepSeekBase, _, _, ok := reasoning.ParseDeepSeekV4ThinkingSuffix(base); ok && !model_setting.ShouldPreserveThinkingSuffix(base) {
+		candidates = append(candidates, deepSeekBase)
+	}
 	candidates = append(candidates, base)
 
 	seen := make(map[string]struct{}, len(candidates))
@@ -502,20 +531,63 @@ func resolveBillingModelName(origin string) string {
 	return matched
 }
 
+func rejectOrdinaryTaskUsagePrice(c *gin.Context, info *relaycommon.RelayInfo, billingModelName, exprStr string) error {
+	exprHash := billingexpr.ExprHashString(exprStr)
+	usedVars := billingexpr.UsedVarsByHash(exprStr, exprHash)
+	if usedVars["u"] {
+		// HTTP image may settle Bailian-style u("image_count") prices when
+		// traffic falls through to an OpenAI-compatible channel. Dynamic keys
+		// and every other ordinary relay still reject task usage meters.
+		if info.RelayFormat != types.RelayFormatOpenAIImage || billingexpr.HasDynamicUsageKey(exprStr) {
+			return errors.New(i18n.T(c, i18n.MsgRelayTaskUsagePriceUnsupported, map[string]any{"Model": billingModelName}))
+		}
+		return nil
+	}
+	if billingexpr.UsesFixedPricingByHash(exprStr, exprHash) {
+		return nil
+	}
+	value, _ := c.Get(jsplugin.ContextKeyRelayEndpoint)
+	endpoint, ok := value.(jsplugin.PinnedEndpoint)
+	if !ok {
+		return nil
+	}
+	for _, candidate := range endpoint.Candidates {
+		pluginKey := candidate.Plugin.Meta.Key
+		if _, overridden := billing_setting.GetPluginBillingExpr(pluginKey, endpoint.Model); overridden {
+			continue
+		}
+		if _, overridden := billing_setting.GetPluginBillingExpr(pluginKey, endpoint.MappedModel); endpoint.MappedModel != "" && overridden {
+			continue
+		}
+		taskBillingModel := endpoint.Model
+		if billing_setting.GetBillingMode(taskBillingModel) != billing_setting.BillingModeTieredExpr {
+			taskBillingModel = endpoint.MappedModel
+		}
+		// Task expressions return USD; ordinary expressions return USD *
+		// 1M. Even a constant without u() cannot safely serve both contracts.
+		if taskBillingModel == billingModelName {
+			return errors.New(i18n.T(c, i18n.MsgRelaySharedTaskPriceNeedsOverride, map[string]any{"Model": billingModelName, "Plugin": pluginKey}))
+		}
+	}
+	return nil
+}
+
 func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billingModelName, exprStr string, promptTokens int, meta *types.TokenCountMeta, groupRatioInfo hosttypes.GroupRatioInfo) (hosttypes.PriceData, error) {
+	if err := rejectOrdinaryTaskUsagePrice(c, info, billingModelName, exprStr); err != nil {
+		return hosttypes.PriceData{}, err
+	}
 	if info.RelayFormat == types.RelayFormatOpenAIRealtime && billingexpr.UsesFixedPricing(exprStr) {
 		return hosttypes.PriceData{}, fmt.Errorf("fixed pricing is not supported for Realtime requests")
 	}
 
-	estimatedCompletionTokens := 0
-	if meta != nil {
-		estimatedCompletionTokens = meta.MaxTokens
-	}
-	if estimatedCompletionTokens == 0 && groupRatioInfo.GroupRatio != 0 {
-		estimatedCompletionTokens = defaultTieredPreConsumeMaxTokens
+	preConsumeMultiplier, err := operation_setting.InputPreConsumeMultiplier()
+	if err != nil {
+		return hosttypes.PriceData{}, err
 	}
 
-	requestInput, err := ResolveIncomingBillingExprRequestInput(c, info)
+	exprHash := billingexpr.ExprHashString(exprStr)
+	usedVars := billingexpr.UsedVarsByHash(exprStr, exprHash)
+	requestInput, err := ResolveIncomingBillingExprRequestInput(c, info, usedVars["param"])
 	if err != nil {
 		return hosttypes.PriceData{}, err
 	}
@@ -524,9 +596,9 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 		return hosttypes.PriceData{}, err
 	}
 
-	rawCost, trace, err := billingexpr.RunExprWithRequest(exprStr, billingexpr.TokenParams{
+	rawCost, trace, err := billingexpr.RunExprByHashWithRequest(exprStr, exprHash, billingexpr.TokenParams{
 		P:   float64(promptTokens),
-		C:   float64(estimatedCompletionTokens),
+		C:   0,
 		Len: float64(promptTokens),
 	}, requestInput)
 	if err != nil {
@@ -534,15 +606,16 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 	}
 
 	taskUsage := billingexpr.UsesTaskUsageMeter(exprStr)
-	exprHash := billingexpr.ExprHashString(exprStr)
 	snapshot := &billingexpr.BillingSnapshot{
+		EstimatedImageCount:       trace.ImageCount,
 		BillingMode:               billing_setting.BillingModeTieredExpr,
 		ModelName:                 billingModelName,
 		ExprString:                exprStr,
 		ExprHash:                  exprHash,
 		GroupRatio:                groupRatioInfo.GroupRatio,
 		EstimatedPromptTokens:     promptTokens,
-		EstimatedCompletionTokens: estimatedCompletionTokens,
+		EstimatedCompletionTokens: 0,
+		PreConsumeMultiplier:      preConsumeMultiplier,
 		EstimatedTier:             trace.MatchedTier,
 		EstimatedBillingUnit:      trace.BillingUnit,
 		EstimatedFixedPrice:       trace.FixedPrice,
@@ -554,6 +627,11 @@ func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, billing
 	// meters are already dollars and must not be divided by 1e6 — otherwise
 	// image models priced like task plugins settle at quota 0 on HTTP image.
 	quotaBeforeGroup := billingexpr.QuotaFromExprOutput(rawCost, snapshot)
+	// Scale the reservation, preserving the expression's context-length tier
+	// and leaving actual settlement and fixed request prices unchanged.
+	if trace.BillingUnit != billingexpr.BillingUnitRequest {
+		quotaBeforeGroup *= preConsumeMultiplier
+	}
 	preConsumedQuota, err := billingexpr.QuotaRoundStrict(quotaBeforeGroup * groupRatioInfo.GroupRatio)
 	if err != nil {
 		return hosttypes.PriceData{}, err
@@ -648,7 +726,8 @@ func prepareIndependentCostPricing(c *gin.Context, info *relaycommon.RelayInfo, 
 		if info.RelayFormat == types.RelayFormatOpenAIRealtime && billingexpr.UsesFixedPricing(expr) {
 			return result, fmt.Errorf("fixed pricing is not supported for Realtime requests")
 		}
-		requestInput, err := ResolveIncomingBillingExprRequestInput(c, info)
+		usedVars := billingexpr.UsedVars(expr)
+		requestInput, err := ResolveIncomingBillingExprRequestInput(c, info, usedVars["param"])
 		if err != nil {
 			return result, err
 		}
@@ -656,16 +735,14 @@ func prepareIndependentCostPricing(c *gin.Context, info *relaycommon.RelayInfo, 
 		if err != nil {
 			return result, err
 		}
-		estimatedCompletionTokens := 0
-		if meta != nil {
-			estimatedCompletionTokens = meta.MaxTokens
+		preConsumeMultiplier, err := operation_setting.InputPreConsumeMultiplier()
+		if err != nil {
+			return result, err
 		}
-		if estimatedCompletionTokens == 0 {
-			estimatedCompletionTokens = defaultTieredPreConsumeMaxTokens
-		}
-		rawCost, trace, err := billingexpr.RunExprWithRequest(expr, billingexpr.TokenParams{
+		exprHash := billingexpr.ExprHashString(expr)
+		rawCost, trace, err := billingexpr.RunExprByHashWithRequest(expr, exprHash, billingexpr.TokenParams{
 			P:   float64(promptTokens),
-			C:   float64(estimatedCompletionTokens),
+			C:   0,
 			Len: float64(promptTokens),
 		}, requestInput)
 		if err != nil {
@@ -673,13 +750,15 @@ func prepareIndependentCostPricing(c *gin.Context, info *relaycommon.RelayInfo, 
 		}
 		taskUsage := billingexpr.UsesTaskUsageMeter(expr)
 		snap := &billingexpr.BillingSnapshot{
+			EstimatedImageCount:       trace.ImageCount,
 			BillingMode:               billing_setting.BillingModeTieredExpr,
 			ModelName:                 modelName,
 			ExprString:                expr,
-			ExprHash:                  billingexpr.ExprHashString(expr),
+			ExprHash:                  exprHash,
 			GroupRatio:                1,
 			EstimatedPromptTokens:     promptTokens,
-			EstimatedCompletionTokens: estimatedCompletionTokens,
+			EstimatedCompletionTokens: 0,
+			PreConsumeMultiplier:      preConsumeMultiplier,
 			EstimatedTier:             trace.MatchedTier,
 			EstimatedBillingUnit:      trace.BillingUnit,
 			EstimatedFixedPrice:       trace.FixedPrice,
@@ -688,6 +767,9 @@ func prepareIndependentCostPricing(c *gin.Context, info *relaycommon.RelayInfo, 
 			TaskUsageBilling:          taskUsage,
 		}
 		quotaBeforeGroup := billingexpr.QuotaFromExprOutput(rawCost, snap)
+		if trace.BillingUnit != billingexpr.BillingUnitRequest {
+			quotaBeforeGroup *= preConsumeMultiplier
+		}
 		estimatedQuota, err := billingexpr.QuotaRoundStrict(quotaBeforeGroup)
 		if err != nil {
 			return result, err
@@ -734,17 +816,18 @@ func prepareIndependentCostPricing(c *gin.Context, info *relaycommon.RelayInfo, 
 		audioCompletionRatio = value
 	}
 	result.PriceData = &hosttypes.PriceData{
-		ModelPrice:           modelPrice,
-		ModelRatio:           modelRatio,
-		CompletionRatio:      completionRatio,
-		CacheRatio:           cacheRatio,
-		CacheCreationRatio:   cacheCreationRatio,
-		CacheCreation5mRatio: cacheCreationRatio,
-		CacheCreation1hRatio: cacheCreationRatio * claudeCacheCreation1hMultiplier,
-		ImageRatio:           imageRatio,
-		AudioRatio:           audioRatio,
-		AudioCompletionRatio: audioCompletionRatio,
-		UsePrice:             usePrice,
+		ModelPrice:            modelPrice,
+		ModelRatio:            modelRatio,
+		CompletionRatio:       completionRatio,
+		CacheRatio:            cacheRatio,
+		CacheCreationRatio:    cacheCreationRatio,
+		CacheCreation5mRatio:  cacheCreationRatio,
+		CacheCreation1hRatio:  cacheCreationRatio * hosttypes.ClaudeCacheCreation1hMultiplier,
+		CacheCreation12hRatio: cacheCreationRatio * hosttypes.OpenAICacheCreation12hMultiplier,
+		ImageRatio:            imageRatio,
+		AudioRatio:            audioRatio,
+		AudioCompletionRatio:  audioCompletionRatio,
+		UsePrice:              usePrice,
 		GroupRatioInfo: hosttypes.GroupRatioInfo{
 			GroupRatio:        1,
 			GroupSpecialRatio: -1,

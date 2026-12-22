@@ -47,16 +47,6 @@ export function getPaymentErrorTranslation(
 }
 
 /**
- * Check if browser is Safari
- */
-function isSafariBrowser(): boolean {
-  return (
-    navigator.userAgent.includes('Safari') &&
-    !navigator.userAgent.includes('Chrome')
-  )
-}
-
-/**
  * Submit payment form (for non-Stripe payments).
  *
  * Alipay sends a field named "method". A form targeted at _blank then loses

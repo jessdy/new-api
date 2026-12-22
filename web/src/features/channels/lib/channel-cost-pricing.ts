@@ -16,10 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-export type ChannelModelCostPricing = Record<
-  string,
-  Record<string, number | string>
->
+import type { PricingValues } from '@/features/model-pricing/pricing'
+
+export type ChannelModelCostPricing = Record<string, PricingValues>
 
 export function parseChannelCostPricing(
   value?: string | null
@@ -36,7 +35,7 @@ export function parseChannelCostPricing(
       parsed as Record<string, unknown>
     )) {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue
-      result[modelName] = { ...(raw as Record<string, number | string>) }
+      result[modelName] = { ...(raw as PricingValues) }
     }
     return result
   } catch {

@@ -91,8 +91,6 @@ func TestValidateTopUpQuotaReturnsMaximumAmount(t *testing.T) {
 	_, err := validateTopUpQuota(maxAmount, 0)
 	require.NoError(t, err)
 	_, err = validateTopUpQuota(maxAmount+1, 0)
-	require.EqualError(t, err, fmt.Sprintf("单笔充值数量不能大于 %d", maxAmount))
-	_, err = validateTopUpQuota(maxAmount + 1)
 	require.EqualError(t, err, fmt.Sprintf("Top-up amount cannot exceed %d", maxAmount))
 }
 

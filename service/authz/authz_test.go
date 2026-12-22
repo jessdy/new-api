@@ -174,6 +174,10 @@ func TestSetUserPermissionsStoresOnlyOverrides(t *testing.T) {
 			ActionRead:  true,
 			ActionWrite: true,
 		},
+		ResourceAgentModelCost: {
+			ActionRead:  true,
+			ActionWrite: true,
+		},
 		ResourceAgentPayment: {
 			ActionRead:  true,
 			ActionWrite: true,
@@ -222,6 +226,10 @@ func TestSetUserPermissionsStoresOnlyOverrides(t *testing.T) {
 			ActionWrite: true,
 		},
 		ResourceAgentPricing: {
+			ActionRead:  true,
+			ActionWrite: true,
+		},
+		ResourceAgentModelCost: {
 			ActionRead:  true,
 			ActionWrite: true,
 		},

@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { PricingValues } from '@/features/model-pricing/pricing'
 import { api } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -86,8 +87,8 @@ export type AgentModelListItem = {
   channel_ids?: number[] | null
   channel_names?: string[] | null
   discount_ratio: number
-  cost_configured?: Record<string, number | string>
-  cost_effective?: Record<string, number | string>
+  cost_configured?: PricingValues
+  cost_effective?: PricingValues
   cost_version: string
   has_cost_override: boolean
 }
@@ -95,10 +96,10 @@ export type AgentModelListItem = {
 export type AgentUserModelSettingItem = {
   model_name: string
   enabled: boolean
-  pricing?: Record<string, number | string>
-  effective?: Record<string, number | string>
-  agent_cost?: Record<string, number | string>
-  retail?: Record<string, number | string>
+  pricing?: PricingValues
+  effective?: PricingValues
+  agent_cost?: PricingValues
+  retail?: PricingValues
   discount_ratio?: number
   version: string
 }
@@ -234,7 +235,7 @@ export async function listAgentModels(
 }
 
 export async function upsertAgentModelCost(
-  payload: { model: string; pricing: Record<string, number | string> },
+  payload: { model: string; pricing: PricingValues },
   agentId?: number
 ): Promise<void> {
   const res = await api.put('/api/agent/models/cost', payload, {
@@ -332,7 +333,7 @@ export async function replaceAgentUserModelSettings(
     models: Array<{
       model_name: string
       enabled: boolean
-      pricing?: Record<string, number | string>
+      pricing?: PricingValues
     }>
   },
   agentId?: number

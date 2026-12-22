@@ -3,6 +3,7 @@ package billingexpr
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"sync"
 
@@ -319,6 +320,48 @@ func UsedVarsByHash(exprStr, hash string) map[string]bool {
 		return entry.usedVars
 	}
 	return nil
+}
+
+// chatQuantityVars are the quantities a chat request fills: the token counts of
+// its response and the image count it asks for. Task usage billing has none of
+// them, so there the token counts would read 0 and image_count 1.
+var chatQuantityVars = []string{"p", "c", "len", "cr", "cc", "cc1h", "cc12h", "img", "img_cr", "img_o", "ai", "ao", "image_count"}
+
+// UsesChatQuantities reports whether an expression reads a chat request
+// quantity, including in branches the current request would not evaluate.
+func UsesChatQuantities(exprStr string) bool {
+	usedVars := UsedVars(exprStr)
+	return slices.ContainsFunc(chatQuantityVars, func(name string) bool { return usedVars[name] })
+}
+
+// HasDynamicUsageKey reports whether an expression calls u() with a non-literal
+// key, which cannot be validated against a plugin schema.
+func HasDynamicUsageKey(exprStr string) bool {
+	if exprStr == "" {
+		return false
+	}
+	hash := ExprHashString(exprStr)
+	prog, err := compileFromCacheByHash(exprStr, hash)
+	if err != nil || prog == nil {
+		return false
+	}
+	found := false
+	ast.Find(prog.Node(), func(node ast.Node) bool {
+		call, ok := node.(*ast.CallNode)
+		if !ok || len(call.Arguments) != 1 {
+			return false
+		}
+		callee, ok := call.Callee.(*ast.IdentifierNode)
+		if !ok || callee.Value != "u" {
+			return false
+		}
+		if _, ok := call.Arguments[0].(*ast.StringNode); !ok {
+			found = true
+			return true
+		}
+		return false
+	})
+	return found
 }
 
 // UsedUsageKeys returns literal keys referenced by u("...") calls. Calls with

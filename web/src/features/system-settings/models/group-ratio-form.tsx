@@ -165,7 +165,7 @@ export const GroupRatioForm = memo(function GroupRatioForm({
               })}
               disabled={isSaving}
             >
-              {isSaving ? t('Saving...') : t('Save group ratios')}
+              {isSaving ? t('Saving...') : t('Save group settings')}
             </Button>
           </div>
         ) : (
@@ -184,7 +184,7 @@ export const GroupRatioForm = memo(function GroupRatioForm({
               })}
               disabled={isSaving}
             >
-              {isSaving ? t('Saving...') : t('Save group ratios')}
+              {isSaving ? t('Saving...') : t('Save group settings')}
             </Button>
           </SettingsPageActionsPortal>
         )}

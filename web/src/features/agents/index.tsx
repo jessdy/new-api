@@ -16,64 +16,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 
 import { SectionPageLayout } from '@/components/layout'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { handleServerError } from '@/lib/handle-server-error'
 
-import { adminCreateAgent, adminListAgents } from '../agent/api'
+import { adminListAgents } from '../agent/api'
 import { AgentsAdminTable } from './components/agents-admin-table'
 
 export function AgentsAdmin() {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const agentsQuery = useQuery({
     queryKey: ['admin', 'agents'],
     queryFn: () => adminListAgents(1, 50),
-  })
-  const [userRef, setUserRef] = useState('')
-  const [name, setName] = useState('')
-  const [creditLimit, setCreditLimit] = useState('0')
-
-  const createMutation = useMutation({
-    mutationFn: (input: {
-      userRef: string
-      name: string
-      creditLimit: string
-    }) => {
-      const trimmedUser = input.userRef.trim()
-      const trimmedName = input.name.trim()
-      if (!trimmedUser) {
-        throw new Error(t('User ID or username is required'))
-      }
-      if (!trimmedName) {
-        throw new Error(t('Agent name is required'))
-      }
-      const asId = Number(trimmedUser)
-      const payload =
-        Number.isInteger(asId) && asId > 0 && String(asId) === trimmedUser
-          ? { user_id: asId }
-          : { username: trimmedUser }
-      return adminCreateAgent({
-        ...payload,
-        name: trimmedName,
-        credit_limit: Number(input.creditLimit) || 0,
-        status: 'enabled',
-      })
-    },
-    onSuccess: () => {
-      toast.success(t('Agent created'))
-      setUserRef('')
-      setName('')
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'agents'] })
-    },
-    onError: (error) => handleServerError(error),
   })
 
   return (

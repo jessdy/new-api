@@ -42,6 +42,7 @@ const vendor = {
   created_time: 10,
   updated_time: 20,
   model_count: 2,
+  sort_order: 0,
   version: 'vendor-v1',
 }
 const target = { ...vendor, id: 4, name: 'Target', description: 'Preserved' }
@@ -110,6 +111,7 @@ describe('vendor management', () => {
         name: 'Updated',
         description: 'Original',
         icon: 'Gemini.Color',
+        sort_order: 0,
         version: 'vendor-v1',
       })
     )

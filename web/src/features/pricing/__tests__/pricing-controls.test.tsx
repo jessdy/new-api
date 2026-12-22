@@ -40,10 +40,28 @@ function toolbarProps(): PricingToolbarProps {
     tokenUnit: 'M',
     showRechargePrice: false,
     viewMode: 'card',
+    quotaTypeFilter: 'all',
+    endpointTypeFilter: 'all',
+    vendorFilter: 'all',
+    groupFilter: 'all',
+    tagFilter: 'all',
     onSortChange: vi.fn(),
     onTokenUnitChange: vi.fn(),
     onRechargePriceChange: vi.fn(),
     onViewModeChange: vi.fn(),
+    onQuotaTypeChange: vi.fn(),
+    onEndpointTypeChange: vi.fn(),
+    onVendorChange: vi.fn(),
+    onGroupChange: vi.fn(),
+    onTagChange: vi.fn(),
+    vendors: [],
+    groups: ['default', 'premium'],
+    groupRatios: { default: 1, premium: 3 },
+    tags: [],
+    models: [],
+    hasActiveFilters: false,
+    activeFilterCount: 0,
+    onClearFilters: vi.fn(),
   }
 }
 
@@ -151,6 +169,43 @@ describe('pricing controls', () => {
         billing_mode: 'tiered_expr',
         billing_expr: 'tier("base", u("seconds") * 0.4)',
         billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
+      },
+      matches: ['task'],
+    },
+    {
+      name: 'a plugin model whose ordinary requests pay a token ratio',
+      pricing: {
+        billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
+        ordinary_pricing: true,
+        billing_plugin_variants: [
+          {
+            plugin_key: 'alpha',
+            plugin_name: 'Alpha',
+            billing_mode: 'tiered_expr',
+            billing_expr: '',
+            billing_usage_schema: {
+              seconds: { type: 'number', unit: 'second' },
+            },
+          },
+        ],
+      },
+      matches: ['token'],
+    },
+    {
+      name: 'a plugin model without ordinary requests retaining the task category',
+      pricing: {
+        billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
+        billing_plugin_variants: [
+          {
+            plugin_key: 'alpha',
+            plugin_name: 'Alpha',
+            billing_mode: 'tiered_expr',
+            billing_expr: '',
+            billing_usage_schema: {
+              seconds: { type: 'number', unit: 'second' },
+            },
+          },
+        ],
       },
       matches: ['task'],
     },
@@ -400,5 +455,54 @@ describe('pricing controls', () => {
       screen.getByRole('menuitem', { name: 'Input Price: Low to High' })
     )
     expect(props.onSortChange).toHaveBeenCalledWith('input-price-low')
+  })
+
+  it('lists the model order sorts above the name and price sorts', async () => {
+    const props = { ...toolbarProps(), sortBy: 'recommended' }
+    const user = userEvent.setup()
+    render(<PricingToolbar {...props} />)
+    await user.click(screen.getByRole('button', { name: 'Recommended' }))
+    const [orderGroup, otherGroup] = within(
+      await screen.findByRole('menu')
+    ).getAllByRole('group')
+    expect(
+      within(orderGroup)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent)
+    ).toEqual(['Recommended', 'Most requests', 'Most tokens'])
+    expect(within(otherGroup).getAllByRole('menuitem')[0]).toHaveTextContent(
+      'Name'
+    )
+    await user.click(
+      within(orderGroup).getByRole('menuitem', { name: 'Most requests' })
+    )
+    expect(props.onSortChange).toHaveBeenCalledWith('requests')
+  })
+
+  it('opens mobile filters from the left, selects a group, and restores focus on close', async () => {
+    const props = toolbarProps()
+    const user = userEvent.setup()
+    const { rerender } = render(<PricingToolbar {...props} />)
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Filter' })
+    expect(dialog).toHaveAttribute('data-side', 'left')
+    expect(within(dialog).getByRole('button', { name: 'Reset' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: /premium/ }))
+    expect(props.onGroupChange).toHaveBeenCalledWith('premium')
+    rerender(
+      <PricingToolbar
+        {...props}
+        groupFilter='premium'
+        hasActiveFilters
+        activeFilterCount={1}
+      />
+    )
+    expect(
+      within(dialog).getByRole('button', { name: /premium/ })
+    ).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(dialog).getByRole('button', { name: 'Reset' }))
+    expect(props.onClearFilters).toHaveBeenCalledOnce()
+    await user.keyboard('{Escape}')
+    expect(await screen.findByRole('button', { name: /Filter/ })).toHaveFocus()
   })
 })

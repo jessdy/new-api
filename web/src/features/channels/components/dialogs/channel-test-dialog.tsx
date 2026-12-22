@@ -90,6 +90,8 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { updateChannel } from '../../api'
+import { CHANNEL_TYPE_TASK_PLUGIN } from '../../constants'
+import { useTaskPluginOption } from '../../hooks/use-task-plugin-option'
 import {
   channelsQueryKeys,
   FULL_TEST_DEFAULT_CONCURRENCY,
@@ -104,6 +106,7 @@ import {
   handleTestChannel,
   normalizeFullTestConcurrency,
   normalizeFullTestRounds,
+  parseChannelSettings,
   runWithConcurrency,
   summarizeFullTestSamples,
   type FullTestSample,
@@ -214,25 +217,54 @@ function getLatestChannelTestCachePatch(
   return latest?.patch
 }
 
-const endpointTypeOptions: Array<{ value: string; label: string }> = [
+// `path` is the client path an endpoint is tested on; a plugin channel offers
+// only the endpoints its plugin's routes serve.
+const endpointTypeOptions: Array<{
+  value: string
+  label: string
+  path?: string
+}> = [
   { value: 'auto', label: 'Auto detect (default)' },
-  { value: 'openai', label: 'OpenAI (/v1/chat/completions)' },
-  { value: 'openai-response', label: 'OpenAI Responses (/v1/responses)' },
+  {
+    value: 'openai',
+    label: 'OpenAI (/v1/chat/completions)',
+    path: '/v1/chat/completions',
+  },
+  {
+    value: 'openai-response',
+    label: 'OpenAI Responses (/v1/responses)',
+    path: '/v1/responses',
+  },
   {
     value: 'openai-response-compact',
     label: 'OpenAI Response Compaction (/v1/responses/compact)',
+    path: '/v1/responses/compact',
   },
-  { value: 'anthropic', label: 'Anthropic (/v1/messages)' },
+  {
+    value: 'anthropic',
+    label: 'Anthropic (/v1/messages)',
+    path: '/v1/messages',
+  },
   {
     value: 'gemini',
     label: 'Gemini (/v1beta/models/{model}:generateContent)',
+    path: '/v1beta/models/{model}:generateContent',
   },
-  { value: 'jina-rerank', label: 'Jina Rerank (/v1/rerank)' },
+  {
+    value: 'jina-rerank',
+    label: 'Jina Rerank (/v1/rerank)',
+    path: '/v1/rerank',
+  },
   {
     value: 'image-generation',
     label: 'Image Generation (/v1/images/generations)',
+    path: '/v1/images/generations',
   },
-  { value: 'embeddings', label: 'Embeddings (/v1/embeddings)' },
+  {
+    value: 'embeddings',
+    label: 'Embeddings (/v1/embeddings)',
+    path: '/v1/embeddings',
+  },
 ]
 
 const STREAM_INCOMPATIBLE_ENDPOINTS = new Set([
@@ -395,13 +427,24 @@ function ChannelTestDialogContent({
     pageIndex: 0,
     pageSize: 30,
   })
+  const plugin = useTaskPluginOption(
+    currentRow.type === CHANNEL_TYPE_TASK_PLUGIN
+      ? parseChannelSettings(currentRow.setting)?.task_plugin_key
+      : undefined
+  )
+  const relayPaths = plugin?.relayPaths
   const endpointSelectItems = useMemo(
     () =>
-      endpointTypeOptions.map((option) => ({
-        value: option.value,
-        label: t(option.label),
-      })),
-    [t]
+      endpointTypeOptions
+        .filter(
+          (option) =>
+            !relayPaths || !option.path || relayPaths.includes(option.path)
+        )
+        .map((option) => ({
+          value: option.value,
+          label: t(option.label),
+        })),
+    [relayPaths, t]
   )
 
   const dismissBatchProgressToast = useCallback(() => {
@@ -1640,16 +1683,21 @@ function FullTestConfigSheet({
 }) {
   const { t } = useTranslation()
   const isMobile = useIsMobile()
-  const [rounds, setRounds] = useState(String(FULL_TEST_DEFAULT_ROUNDS))
+  const [syncedConfig, setSyncedConfig] = useState(config)
+  const [rounds, setRounds] = useState(
+    String(config?.rounds ?? FULL_TEST_DEFAULT_ROUNDS)
+  )
   const [concurrency, setConcurrency] = useState(
-    String(FULL_TEST_DEFAULT_CONCURRENCY)
+    String(config?.concurrency ?? FULL_TEST_DEFAULT_CONCURRENCY)
   )
 
-  useEffect(() => {
-    if (!config) return
-    setRounds(String(config.rounds))
-    setConcurrency(String(config.concurrency))
-  }, [config])
+  if (config !== syncedConfig) {
+    setSyncedConfig(config)
+    if (config) {
+      setRounds(String(config.rounds))
+      setConcurrency(String(config.concurrency))
+    }
+  }
 
   const parsedRounds = normalizeFullTestRounds(Number(rounds))
   const parsedConcurrency = normalizeFullTestConcurrency(Number(concurrency))

@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -125,8 +125,16 @@ export function ModelMutateDrawer(props: {
     enabled: props.open,
   })
   const vendors = vendorsQuery.data?.data?.items ?? []
+  const selectedVendorId = useWatch({
+    control: form.control,
+    name: 'vendor_id',
+  })
+  const selectedModelName = useWatch({
+    control: form.control,
+    name: 'model_name',
+  })
   const selectedVendor = vendors.find(
-    (vendor) => vendor.id === form.watch('vendor_id')
+    (vendor) => vendor.id === selectedVendorId
   )
   const modelQuery = useQuery({
     queryKey: modelsQueryKeys.detail(currentRow?.id ?? 0),
@@ -327,8 +335,7 @@ export function ModelMutateDrawer(props: {
                             <FormDescription>
                               {t('The unique identifier for this model')}
                               {isEditing &&
-                                form.watch('model_name') !==
-                                  currentRow?.model_name && (
+                                selectedModelName !== currentRow?.model_name && (
                                   <span className='text-warning mt-1 block'>
                                     {t(
                                       'Renaming metadata does not rename channel models or move pricing. Existing prices stay with the original model name.'
@@ -416,7 +423,15 @@ export function ModelMutateDrawer(props: {
                             <FormControl>
                               <Input
                                 type='number'
-                                {...field}
+                                name={field.name}
+                                ref={field.ref}
+                                onBlur={field.onBlur}
+                                disabled={field.disabled}
+                                value={
+                                  typeof field.value === 'number'
+                                    ? field.value
+                                    : 0
+                                }
                                 onChange={(e) =>
                                   field.onChange(
                                     Number.parseInt(e.target.value, 10) || 0

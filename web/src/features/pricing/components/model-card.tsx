@@ -46,9 +46,10 @@ import {
   type DynamicPricingTier,
 } from '../lib/dynamic-price'
 import { isTokenBasedModel } from '../lib/model-helpers'
+import { withBasePricing } from '../lib/plugin-pricing'
 import { formatPrice, formatRequestPrice } from '../lib/price'
 import { taskPriceLabel, taskUsageUnitLabel } from '../lib/task-price-display'
-import type { Modality, PricingModel, TokenUnit } from '../types'
+import type { Modality, PricingModel, PriceType, TokenUnit } from '../types'
 import { ModelAttributesHover } from './model-attributes-hover'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import type { ModelPerfBadgeData } from './model-perf-badge'
@@ -102,10 +103,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const priceRate = props.priceRate ?? 1
   const usdExchangeRate = props.usdExchangeRate ?? 1
   const showRechargePrice = props.showRechargePrice ?? false
-  const isTokenBased = isTokenBasedModel(props.model)
+  // Prices summarise the model-level price when ordinary requests pay it.
+  const model = useMemo(() => withBasePricing(props.model), [props.model])
+  const isTokenBased = isTokenBasedModel(model)
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
-  const isUnconfiguredTaskUsage = isUnconfiguredTaskUsageModel(props.model)
-  const billingTime = useBillingTime(props.model.billing_expr)
+  const isUnconfiguredTaskUsage = isUnconfiguredTaskUsageModel(model)
+  const billingTime = useBillingTime(model.billing_expr)
   const currency = useSystemConfigStore((state) => state.config.currency)
   const modalities = useMemo(() => {
     const seen = new Set<Modality>()
@@ -128,12 +131,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       priceRate,
       usdExchangeRate,
       groupRatioMultiplier: getDynamicDisplayGroupRatio(
-        props.model,
+        model,
         props.selectedGroup
       ),
     }),
     [
-      props.model,
+      model,
       props.selectedGroup,
       billingTime,
       tokenUnit,
@@ -143,16 +146,16 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     ]
   )
   const dynamicSummary = useMemo(
-    () => getDynamicPricingSummary(props.model, dynamicPriceOptions),
+    () => getDynamicPricingSummary(model, dynamicPriceOptions),
     // Currency is read indirectly by the price formatter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props.model, dynamicPriceOptions, currency]
+    [model, dynamicPriceOptions, currency]
   )
   const cardExamplePrice = useMemo(
-    () => getCardExamplePrice(props.model, dynamicPriceOptions),
+    () => getCardExamplePrice(model, dynamicPriceOptions),
     // Currency is read indirectly by the price formatter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props.model, dynamicPriceOptions, currency]
+    [model, dynamicPriceOptions, currency]
   )
 
   const renderInlineTokenEntries = (
@@ -374,66 +377,33 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       </span>
     )
   } else if (isTokenBased) {
-    const inputPrice = formatPrice(
-      props.model,
-      'input',
-      tokenUnit,
-      showRechargePrice,
-      priceRate,
-      usdExchangeRate,
-      props.selectedGroup
-    )
-    const outputPrice = formatPrice(
-      props.model,
-      'output',
-      tokenUnit,
-      showRechargePrice,
-      priceRate,
-      usdExchangeRate,
-      props.selectedGroup
-    )
-    priceSummary = (
-      <>
-        <div className='flex min-w-0 items-baseline justify-between gap-3 text-sm'>
-          <span className='text-muted-foreground shrink-0'>
-            {tokenUnitLabel}
+    const prices: { type: PriceType; label: string }[] = [
+      { type: 'input', label: t('Input') },
+      { type: 'output', label: t('Output') },
+      ...(model.cache_ratio != null
+        ? [{ type: 'cache' as const, label: t('Cached') }]
+        : []),
+    ]
+    priceSummary = prices.map((price) => (
+      <div key={price.type} className='flex min-w-0 flex-col gap-1'>
+        <span className='text-muted-foreground text-xs'>{price.label}</span>
+        <span className='font-mono text-sm font-semibold tabular-nums'>
+          {formatPrice(
+            model,
+            price.type,
+            tokenUnit,
+            showRechargePrice,
+            priceRate,
+            usdExchangeRate,
+            props.selectedGroup
+          )}
+          <span className='text-muted-foreground text-xs font-normal'>
+            {' '}
+            / {tokenUnitLabel}
           </span>
-          <span className='min-w-0 text-right font-medium [overflow-wrap:anywhere] tabular-nums'>
-            <span className='text-muted-foreground font-normal'>
-              {t('Input')}
-            </span>{' '}
-            {inputPrice}
-            {' / '}
-            <span className='text-muted-foreground font-normal'>
-              {t('Output')}
-            </span>{' '}
-            {outputPrice}
-          </span>
-        </div>
-        {props.model.cache_ratio != null && (
-          <div className='flex min-w-0 items-baseline justify-between gap-3 text-sm'>
-            <span className='text-muted-foreground shrink-0 text-xs'>
-              {t('Cached')}
-            </span>
-            <span className='font-medium tabular-nums'>
-              {formatPrice(
-                props.model,
-                'cache',
-                tokenUnit,
-                showRechargePrice,
-                priceRate,
-                usdExchangeRate,
-                props.selectedGroup
-              )}
-              <span className='text-muted-foreground text-xs font-normal'>
-                {' '}
-                / {tokenUnitLabel}
-              </span>
-            </span>
-          </div>
-        )}
-      </>
-    )
+        </span>
+      </div>
+    ))
   } else {
     priceSummary = (
       <div className='flex min-w-0 items-baseline justify-between gap-3 text-sm'>
@@ -442,7 +412,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         </span>
         <span className='font-medium tabular-nums'>
           {formatRequestPrice(
-            props.model,
+            model,
             showRechargePrice,
             priceRate,
             usdExchangeRate,

@@ -131,14 +131,14 @@ func alipayTimestamp() string {
 }
 
 func normalizeAlipayAppId(raw string) string {
-	raw = strings.TrimSpace(strings.Trim(raw, "\"'"))
-	raw = strings.TrimPrefix(raw, "\ufeff")
-	return strings.Map(func(r rune) rune {
+	raw = strings.TrimPrefix(strings.TrimSpace(raw), "\ufeff")
+	raw = strings.Map(func(r rune) rune {
 		if r == ' ' || r == '\n' || r == '\t' || r == '\r' {
 			return -1
 		}
 		return r
 	}, raw)
+	return strings.Trim(raw, "\"'")
 }
 
 func isAlipayAppId(appId string) bool {

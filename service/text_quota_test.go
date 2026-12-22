@@ -1859,6 +1859,7 @@ func TestPrivilegedRolesSkipWalletQuota(t *testing.T) {
 	require.NotNil(t, apiErr)
 	assert.Nil(t, session)
 	assert.Equal(t, types.ErrorCodeInsufficientUserQuota, apiErr.GetErrorCode())
+}
 
 // A request whose upstream returns no usage is logged without a charge. The
 // reason is stored as content_parts, which the web console renders in the
@@ -1890,4 +1891,5 @@ func TestPostTextConsumeQuotaLogsMissingUsageAsStructuredContent(t *testing.T) {
 	require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
 	assert.Equal(t, []any{
 		map[string]any{"key": "Upstream returned no usage, so nothing was charged (possibly an upstream timeout)"},
-	}, other["content_parts"])}
+	}, other["content_parts"])
+}
